@@ -2,12 +2,12 @@
 """
 按卡池整理抽卡记录
 ================================
-依赖 ocr_check.py 提供 OCR。
+依赖 ocr_check.py 提供 OCR（不重复实现）。
 
-排序规则（来自游戏内规律）：
+规则：
     - 文件名序号越小越新：角色常驻0 = 最新，角色常驻17 = 最早
-    - 单张图内从上往下：上面是新的，下面是旧的
-    - 整合后：按卡池分组，组内按 序号升序 → 图内 y 坐标升序（新 → 旧）
+    - 单张图内从上往下，上面是新的，下面是旧的
+    - 按卡池分组，组内按 序号升序 → 图内 y 坐标升序（新 → 旧）
 
 输出：by_pool/ 目录，每池一个 json + txt
 """
@@ -15,12 +15,20 @@ import glob
 import json
 import os
 import re
+import sys
 
-from ocr_check import ocr_all
+import cv2
+import numpy as np
 
-SHOT_DIR = "shots"
-OUT_DIR = "by_pool"
-LIB_FILE = os.path.join("data", "词库_完整.json")
+from ocr_check import ocr_all          # OCR 用 ocr_check 的
+
+# 打包后（exe）用 exe 所在目录，脚本模式用脚本目录
+_BASE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) \
+    else os.path.dirname(os.path.abspath(__file__))
+
+SHOT_DIR = os.path.join(_BASE, "shots")
+OUT_DIR = os.path.join(_BASE, "by_pool")
+LIB_FILE = os.path.join(_BASE, "data", "词库_完整.json")
 
 
 def parse_filename(fname):
@@ -47,8 +55,7 @@ def parse_line(text):
 
 def load_lib():
     """词库：名称 -> 星级"""
-    with open(LIB_FILE, encoding="utf-8") as f:
-        lib = json.load(f)
+    lib = json.load(open(LIB_FILE, encoding="utf-8"))
     star_of = {}
     for group, items in lib.items():
         star = int(group[0])
@@ -80,7 +87,7 @@ def main():
 
     star_of = load_lib()
 
-    # OCR
+    # OCR（调用 ocr_check）
     results = ocr_all(files)
 
     # 按卡池分组
@@ -100,7 +107,7 @@ def main():
             rows = results.get(base, [])
             # 图内按 y 升序（上 → 下 = 新 → 旧）
             rows = sorted(rows, key=lambda x: x[0])
-            for _, text in rows:
+            for y, text in rows:
                 name, ocr_star = parse_line(text)
                 if not name:
                     continue
@@ -111,11 +118,11 @@ def main():
                     "seq": seq,
                 })
 
-        # JSON
+        # 输出 JSON
         with open(os.path.join(OUT_DIR, f"{pool}.json"), "w", encoding="utf-8") as f:
             json.dump(records, f, ensure_ascii=False, indent=1)
 
-        # TXT
+        # 输出 TXT
         with open(os.path.join(OUT_DIR, f"{pool}.txt"), "w", encoding="utf-8") as f:
             f.write(f"# {pool}  共 {len(records)} 条（新 → 旧）\n")
             for i, r in enumerate(records, 1):

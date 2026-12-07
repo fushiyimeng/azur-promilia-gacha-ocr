@@ -26,11 +26,13 @@ WORKERS = 6                 # 进程数
 USE_MOBILE = True           # True=mobile轻量模型(快) / False=medium(准)
 # ==============================
 
-# 模型缓存目录：默认放在用户目录下，可用 PADDLE_PDX_CACHE_HOME 覆盖
-os.environ.setdefault(
-    "PADDLE_PDX_CACHE_HOME",
-    os.path.join(os.path.expanduser("~"), ".paddlex_cache"),
-)
+# 模型缓存目录：打包版用 exe 旁 models/，脚本版用 D 盘
+import sys as _sys
+if getattr(_sys, "frozen", False):
+    _base = os.path.dirname(_sys.executable)
+    os.environ["PADDLE_PDX_CACHE_HOME"] = os.path.join(_base, "models")
+else:
+    os.environ.setdefault("PADDLE_PDX_CACHE_HOME", r"D:\paddlex_cache")
 # 每进程单线程，避免多进程抢 CPU
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
@@ -60,7 +62,7 @@ def _make_ocr():
         use_doc_orientation_classify=False,
         use_doc_unwarping=False,
         use_textline_orientation=False,
-        enable_mkldnn=False,          # oneDNN 后端有 bug，必须关掉
+        enable_mkldnn=False,
         **kw,
     )
 

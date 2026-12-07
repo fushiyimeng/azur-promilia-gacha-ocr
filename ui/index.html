@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蓝色星原 · 抽卡分析</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon">✦</span>
+      <span>抽卡分析</span>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-group">分析</div>
+      <button class="nav-item active" data-page="overview">
+        <span class="nav-dot"></span> 总览
+      </button>
+
+      <div class="nav-group">卡池</div>
+      <button class="nav-item" data-pool="弦定观测">弦定观测</button>
+      <button class="nav-item" data-pool="羁点观测">羁点观测</button>
+      <button class="nav-item" data-pool="新手观测">新手观测</button>
+      <button class="nav-item" data-pool="角色常驻">角色常驻</button>
+      <button class="nav-item" data-pool="灵子常驻">灵子常驻</button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="uid">UID {{UID}}</div>
+      <div class="gen">数据更新于 {{DATE}}</div>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <main class="main">
+    <!-- 总览 -->
+    <section id="overview" class="page active">
+      <h1 class="page-title">总览</h1>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">总抽数</div>
+          <div class="stat-value" id="s-total">-</div>
+          <div class="stat-sub" id="s-total-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">五星数</div>
+          <div class="stat-value gold" id="s-five">-</div>
+          <div class="stat-sub" id="s-five-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">四星数</div>
+          <div class="stat-value purple" id="s-four">-</div>
+          <div class="stat-sub" id="s-four-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">平均出金</div>
+          <div class="stat-value" id="s-avg">-</div>
+          <div class="stat-sub">抽 / 金</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">各卡池分布</div>
+        <div class="pool-charts" id="pool-charts"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">各卡池统计</div>
+        <div class="pool-table" id="pool-table"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          五星时间线
+          <span class="legend">
+            <span class="lg-dot lucky"></span>欧
+            <span class="lg-dot average"></span>平
+            <span class="lg-dot unlucky"></span>非
+          </span>
+        </div>
+        <div class="timeline-groups" id="timeline"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">五星记录 <span class="count" id="five-count"></span></div>
+        <div class="five-grid" id="five-grid"></div>
+      </div>
+    </section>
+
+    <!-- 卡池详情 -->
+    <section id="pool-detail" class="page">
+      <h1 class="page-title" id="pool-name">卡池</h1>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">抽数</div>
+          <div class="stat-value" id="p-total">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">五星</div>
+          <div class="stat-value gold" id="p-five">-</div>
+          <div class="stat-sub" id="p-avg"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">当前已垫</div>
+          <div class="stat-value" id="p-pity">-</div>
+          <div class="stat-sub" id="p-pity-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">保底</div>
+          <div class="stat-value" id="p-hard">-</div>
+          <div class="stat-sub">抽</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          五星
+          <span class="count" id="pf-count"></span>
+          <span class="legend" id="pool-legend"></span>
+        </div>
+        <div class="timeline" id="pool-timeline"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          抽卡记录
+          <select id="filter-star" class="filter">
+            <option value="0">全部</option>
+            <option value="5">仅五星</option>
+            <option value="4">仅四星</option>
+            <option value="3">仅三星</option>
+          </select>
+        </div>
+        <div class="record-list" id="record-list"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
