@@ -4,14 +4,14 @@
 
 ## 快速开始
 
-1. 到 [Releases](https://github.com/fushiyimeng/azur-promilia-gacha-ocr/releases) 下载最新的 zip（约 430 MB，含 Python 运行时和 OCR 模型）
-2. 解压到任意目录
+1. 装 Python 3.10+
+2. `pip install -r requirements.txt`
 3. 打开游戏到「历史记录」页
-4. 双击 `启动采集.bat`（会请求管理员权限）
+4. 管理员权限运行 `python main.py`（游戏是管理员进程时必须）
 5. 在游戏里按 F3，脚本检测到后自动开始
-6. 采集完双击 `打开分析.bat` 看结果
+6. 采集完打开 `ui/index.html` 看结果
 
-不需要装 Python，解压即用。
+首次运行会自动下载 PaddleOCR 模型（约 21 MB）。
 
 ## 为什么做这个
 
