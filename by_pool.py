@@ -1,0 +1,130 @@
+# -*- coding: utf-8 -*-
+"""
+按卡池整理抽卡记录
+================================
+依赖 ocr_check.py 提供 OCR。
+
+排序规则（来自游戏内规律）：
+    - 文件名序号越小越新：角色常驻0 = 最新，角色常驻17 = 最早
+    - 单张图内从上往下：上面是新的，下面是旧的
+    - 整合后：按卡池分组，组内按 序号升序 → 图内 y 坐标升序（新 → 旧）
+
+输出：by_pool/ 目录，每池一个 json + txt
+"""
+import glob
+import json
+import os
+import re
+
+from ocr_check import ocr_all
+
+SHOT_DIR = "shots"
+OUT_DIR = "by_pool"
+LIB_FILE = os.path.join("data", "词库_完整.json")
+
+
+def parse_filename(fname):
+    """角色常驻0.png -> ('角色常驻', 0)"""
+    stem = os.path.splitext(fname)[0]
+    m = re.match(r"^(.*?)(\d+)$", stem)
+    if m:
+        return m.group(1), int(m.group(2))
+    return stem, 10 ** 9
+
+
+def parse_line(text):
+    """OCR 一行 -> (名称, 星级)"""
+    t = text.strip().replace(" ", "").replace("　", "")
+    t = t.replace("（", "(").replace("）", ")")
+    star = None
+    m = re.search(r"([345])星", t)
+    if m:
+        star = int(m.group(1))
+    name = re.sub(r"\(.*?\)", "", t)
+    name = re.sub(r"[345]星", "", name)
+    return name, star
+
+
+def load_lib():
+    """词库：名称 -> 星级"""
+    with open(LIB_FILE, encoding="utf-8") as f:
+        lib = json.load(f)
+    star_of = {}
+    for group, items in lib.items():
+        star = int(group[0])
+        for n in items:
+            star_of[n] = star
+    return star_of
+
+
+def fix_name(name, star_of):
+    """词库校准：先精确、再包含、最后相似度"""
+    import difflib
+    if name in star_of:
+        return name, star_of[name]
+    for cand in star_of:
+        if cand in name or name in cand:
+            return cand, star_of[cand]
+    scored = [(difflib.SequenceMatcher(None, name, c).ratio(), c) for c in star_of]
+    scored.sort(reverse=True)
+    if scored and scored[0][0] >= 0.7:
+        return scored[0][1], star_of[scored[0][1]]
+    return name, None
+
+
+def main():
+    files = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
+    print(f"共 {len(files)} 张图")
+    if not files:
+        return
+
+    star_of = load_lib()
+
+    # OCR
+    results = ocr_all(files)
+
+    # 按卡池分组
+    pools = {}
+    for f in files:
+        pool, seq = parse_filename(os.path.basename(f))
+        pools.setdefault(pool, []).append((seq, os.path.basename(f)))
+    print(f"卡池: {list(pools.keys())}\n")
+
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for pool, items in pools.items():
+        # 组内按序号升序（0 最新 → 数字大 最早）
+        items.sort(key=lambda x: x[0])
+
+        records = []
+        for seq, base in items:
+            rows = results.get(base, [])
+            # 图内按 y 升序（上 → 下 = 新 → 旧）
+            rows = sorted(rows, key=lambda x: x[0])
+            for _, text in rows:
+                name, ocr_star = parse_line(text)
+                if not name:
+                    continue
+                fixed, lib_star = fix_name(name, star_of)
+                records.append({
+                    "name": fixed,
+                    "star": lib_star or ocr_star,
+                    "seq": seq,
+                })
+
+        # JSON
+        with open(os.path.join(OUT_DIR, f"{pool}.json"), "w", encoding="utf-8") as f:
+            json.dump(records, f, ensure_ascii=False, indent=1)
+
+        # TXT
+        with open(os.path.join(OUT_DIR, f"{pool}.txt"), "w", encoding="utf-8") as f:
+            f.write(f"# {pool}  共 {len(records)} 条（新 → 旧）\n")
+            for i, r in enumerate(records, 1):
+                f.write(f"{i:3d}. {r['name']}({r['star']}星)\n")
+
+        print(f"{pool}: {len(items)} 张图 → {len(records)} 条")
+
+    print(f"\n输出目录: {os.path.abspath(OUT_DIR)}")
+
+
+if __name__ == "__main__":
+    main()
