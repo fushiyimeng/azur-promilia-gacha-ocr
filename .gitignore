@@ -1,7 +1,16 @@
-# 截图与输出
+﻿# 截图与输出
 shots/
 by_pool/
 *.csv
+
+# 本地游戏数据（不提交，造壳子时再用）
+data/art/
+data/avatars/
+data/soul_icons/
+data/characters.json
+data/souls.json
+data/卡池规则.json
+data/立绘_urls.json
 
 # Python
 __pycache__/
