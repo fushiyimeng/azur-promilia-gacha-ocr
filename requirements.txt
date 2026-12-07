@@ -1,0 +1,6 @@
+mss>=10.0.0
+numpy>=1.26
+opencv-python>=4.8
+paddlepaddle>=3.0
+paddleocr>=3.0
+pywin32>=306

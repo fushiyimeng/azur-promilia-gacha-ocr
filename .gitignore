@@ -1,0 +1,17 @@
+# 截图与输出
+shots/
+by_pool/
+*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 模型缓存
+.paddlex_cache/
+
+# 编辑器
+.vscode/
+.idea/
