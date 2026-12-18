@@ -1,8 +1,0 @@
-bin/
-obj/
-local-state/
-runtime/
-models/
-__pycache__/
-*.user
-*.pdb

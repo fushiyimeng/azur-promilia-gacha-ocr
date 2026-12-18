@@ -1,6 +1,0 @@
-mss==10.2.0
-numpy==2.3.5
-opencv-contrib-python==4.10.0.84
-paddlepaddle==3.3.1
-paddleocr==3.8.0
-paddlex==3.8.0

@@ -1,32 +1,8 @@
-﻿# 截图与输出
-shots/
-pages/
-by_pool/
-logs/
-*.csv
-
-# UI 生成数据和图片资源
-ui/data.js
-ui/assets/
-
-# 本地游戏数据（不提交，造壳子时再用）
-data/art/
-data/avatars/
-data/soul_icons/
-data/characters.json
-data/souls.json
-data/卡池规则.json
-data/立绘_urls.json
-
-# Python
+bin/
+obj/
+local-state/
+runtime/
+models/
 __pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# 模型缓存
-.paddlex_cache/
-
-# 编辑器
-.vscode/
-.idea/
+*.user
+*.pdb
