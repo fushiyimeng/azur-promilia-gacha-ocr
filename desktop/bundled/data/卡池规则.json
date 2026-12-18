@@ -1,0 +1,158 @@
+{
+  "弦定观测": {
+    "name": "角色限定观测",
+    "type": "character_limited",
+    "currency": "璀璨忆痕",
+    "five_star": {
+      "base_rate": 0.008,
+      "comprehensive_rate": 0.01716,
+      "limited_ratio": 1.0,
+      "hard_pity": 90,
+      "soft_pity": {
+        "start": 71,
+        "segments": [
+          {"from": 71, "to": 80, "increment": 0.02},
+          {"from": 81, "to": 89, "increment": 0.08}
+        ]
+      }
+    },
+    "four_star": {
+      "base_rate": 0.06,
+      "comprehensive_rate": 0.12,
+      "guarantee_every": 10,
+      "split": {
+        "up_character": 0.5,
+        "off_character": 0.25,
+        "off_soul": 0.25
+      }
+    },
+    "three_star_rate": 0.932,
+    "pity_carry_over": true,
+    "note": "限定内容结束后不加入常驻池；限定五星保底跨活动继承"
+  },
+  "羁点观测": {
+    "name": "灵子限定观测",
+    "type": "soul_limited",
+    "currency": "祈光忆痕",
+    "five_star": {
+      "base_rate": 0.012,
+      "comprehensive_rate": 0.02141,
+      "limited_ratio": 1.0,
+      "hard_pity": 80,
+      "soft_pity": {
+        "start": 61,
+        "segments": [
+          {"from": 61, "to": 70, "increment": 0.02},
+          {"from": 71, "to": 79, "increment": 0.08}
+        ]
+      }
+    },
+    "four_star": {
+      "base_rate": 0.06,
+      "comprehensive_rate": 0.12,
+      "guarantee_every": 10,
+      "split": {
+        "up_soul": 0.5,
+        "off_character": 0.25,
+        "off_soul": 0.25
+      }
+    },
+    "three_star_rate": 0.928,
+    "pity_carry_over": true,
+    "note": "限定内容结束后不加入常驻池；限定五星灵子保底跨活动继承"
+  },
+  "新手观测": {
+    "name": "新手限定观测",
+    "type": "newbie",
+    "currency": "",
+    "five_star": {
+      "base_rate": 0.008,
+      "comprehensive_rate": 0.01716,
+      "limited_ratio": 0.0,
+      "hard_pity": 90,
+      "soft_pity": {
+        "start": 71,
+        "segments": [
+          {"from": 71, "to": 80, "increment": 0.02},
+          {"from": 81, "to": 89, "increment": 0.08}
+        ]
+      }
+    },
+    "four_star": {
+      "base_rate": 0.06,
+      "comprehensive_rate": 0.12,
+      "guarantee_every": 10,
+      "split": {
+        "up_character": 0.5,
+        "off_character": 0.25,
+        "off_soul": 0.25
+      }
+    },
+    "three_star_rate": 0.932,
+    "pity_carry_over": false,
+    "note": "限时新手池，抽完关闭。概率按角色常驻规则计算。"
+  },
+  "角色常驻": {
+    "name": "角色常驻观测",
+    "type": "character_standard",
+    "currency": "纯粹忆痕",
+    "five_star": {
+      "base_rate": 0.008,
+      "comprehensive_rate": 0.01716,
+      "limited_ratio": 0.0,
+      "hard_pity": 90,
+      "soft_pity": {
+        "start": 71,
+        "segments": [
+          {"from": 71, "to": 80, "increment": 0.02},
+          {"from": 81, "to": 89, "increment": 0.08}
+        ]
+      }
+    },
+    "four_star": {
+      "base_rate": 0.06,
+      "comprehensive_rate": 0.12,
+      "guarantee_every": 10,
+      "split": {
+        "character": 0.5,
+        "soul": 0.5
+      }
+    },
+    "three_star_rate": 0.932,
+    "bonus": {
+      "first_50_pulls": "常驻五星角色自选 1 次",
+      "every_200_pulls": "额外常驻五星角色自选 1 次"
+    },
+    "note": "四星角色/四星灵子各占 50%，每个均等"
+  },
+  "灵子常驻": {
+    "name": "灵子常驻观测",
+    "type": "soul_standard",
+    "currency": "纯粹忆痕",
+    "five_star": {
+      "base_rate": 0.012,
+      "comprehensive_rate": 0.02141,
+      "limited_ratio": 0.0,
+      "hard_pity": 80,
+      "soft_pity": {
+        "start": 61,
+        "segments": [
+          {"from": 61, "to": 70, "increment": 0.02},
+          {"from": 71, "to": 79, "increment": 0.08}
+        ]
+      }
+    },
+    "four_star": {
+      "base_rate": 0.06,
+      "comprehensive_rate": 0.12,
+      "guarantee_every": 10,
+      "split": {
+        "character": 0.5,
+        "soul": 0.5
+      }
+    },
+    "three_star_rate": 0.928,
+    "selectable": "可自选一个五星灵子作为目标，出五星灵子时必为自选目标",
+    "note": "四星角色/四星灵子各占 50%，每个均等"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "delays": {
+    "afterF3": 2,
+    "afterObservation": 1.0,
+    "afterHistory": 0.15,
+    "afterPool": 0.35,
+    "afterNext": 0.2,
+    "afterScreenshot": 0.2,
+    "beforePageOcr": 0.0,
+    "beforeRecordOcr": 0.0
+  },
+  "points": {
+    "observation": [13, 94],
+    "history": [60, 26.6],
+    "next": [83, 71.7],
+    "pageRegion": [55.391, 71.319, 57.8, 73.2],
+    "recordRegion": [33, 41.8, 53.3, 65.8],
+    "uidRegion": [0, 94, 26, 100]
+  },
+  "pools": {
+    "弦定观测": [19, 37.6],
+    "羁点观测": [19, 43.3],
+    "新手观测": [19, 49.2],
+    "角色常驻": [19, 55.3],
+    "灵子常驻": [19, 60.8]
+  }
+}

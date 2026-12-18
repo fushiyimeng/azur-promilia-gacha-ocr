@@ -1,5 +1,14 @@
 # 蓝色星原：旅谣 抽卡记录 OCR
 
+## Windows 桌面版（简体中文）
+
+桌面版支持按 UID 分开保存账号记录、单卡池补采、JSON 导入，以及 Excel、CSV、TXT、JSON 和完整页面 PNG 导出。首次启动显示空白分析页，用户记录保存在运行时创建的本地目录。游戏头像、图标和立绘从独立的资源目录加载。
+
+- [Windows 版本下载](https://github.com/fushiyimeng/azur-promilia-gacha-ocr/releases)
+- [桌面版依赖、运行和源码构建说明](desktop/README.md)
+
+### 原有脚本和网页界面
+
 从游戏截图里提取抽卡记录，自动识别页数、OCR 识别、词库校准，输出结构化 JSON + 分析界面。
 
 ## 快速开始
