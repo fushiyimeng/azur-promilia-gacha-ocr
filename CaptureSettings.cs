@@ -7,7 +7,7 @@ using System.Windows.Media;
 
 namespace GachaDesktop;
 
-internal sealed record CaptureProfile(Dictionary<string, double> Delays, Dictionary<string, double[]> Points, Dictionary<string, double[]> Pools);
+internal sealed record CaptureProfile(Dictionary<string, double> Delays, Dictionary<string, double[]> Points, Dictionary<string, double[]> Pools, bool KeepOcrLoaded = false, bool? PreloadOcrOnStartup = null);
 internal sealed record CaptureRequest(CaptureProfile Profile, string[] SelectedPools);
 
 internal static class CaptureSettings
@@ -15,7 +15,7 @@ internal static class CaptureSettings
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public static T Read<T>(string path) => JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options)
-        ?? throw new InvalidDataException($"无法读取 {Path.GetFileName(path)}。");
+        ?? throw new InvalidDataException(Lang.T("无法读取 {0}。", Path.GetFileName(path)));
 
     public static void Write<T>(string path, T data)
     {
@@ -36,24 +36,26 @@ internal sealed class DeveloperWindow : Window
     private readonly Dictionary<string, TextBox[]> delays = new();
     private readonly Dictionary<string, TextBox[]> points = new();
     private readonly Dictionary<string, TextBox[]> pools = new();
+    private readonly CheckBox keepOcr = new() { Content = Lang.T("OCR 持续复用"), Margin = new Thickness(0, 6, 0, 0) };
+    private readonly CheckBox preloadOcr = new() { Content = Lang.T("启动软件时自动加载 OCR") };
     private readonly TextBlock error = new() { Foreground = new SolidColorBrush(Color.FromRgb(160, 38, 43)), TextWrapping = TextWrapping.Wrap };
 
-    private static readonly Dictionary<string, string> DelayLabels = new()
+    private readonly Dictionary<string, string> DelayLabels = new()
     {
-        ["afterF3"] = "按 F3 → 开始点击",
-        ["afterObservation"] = "进入观测 → 点击观测详情",
-        ["afterHistory"] = "打开观测详情 → 读取 UID",
-        ["afterPool"] = "切换卡池 → 截图",
-        ["afterNext"] = "点击下一页 → 截图",
-        ["afterScreenshot"] = "名称截图 → 下一次操作",
-        ["beforePageOcr"] = "全部页码截图 → OCR 识别",
-        ["beforeRecordOcr"] = "全部名称截图 → OCR 识别",
+        ["afterF3"] = Lang.T("按 F3 → 开始点击"),
+        ["afterObservation"] = Lang.T("打开观测详情 → 查找历史记录"),
+        ["afterHistory"] = Lang.T("打开历史记录 → 定位页面"),
+        ["afterPool"] = Lang.T("切换卡池 → 截图"),
+        ["afterNext"] = Lang.T("点击下一页 → 截图"),
+        ["afterScreenshot"] = Lang.T("名称截图 → 下一次操作"),
+        ["beforePageOcr"] = Lang.T("全部页码截图 → OCR 识别"),
+        ["beforeRecordOcr"] = Lang.T("每个卡池截图完成 → OCR 识别"),
     };
 
-    private static readonly Dictionary<string, string> PointLabels = new()
+    private readonly Dictionary<string, string> PointLabels = new()
     {
-        ["observation"] = "进入观测", ["history"] = "观测详情", ["next"] = "下一页",
-        ["pageRegion"] = "页码截图区域", ["recordRegion"] = "名称列截图区域", ["uidRegion"] = "UID 截图区域",
+        ["observation"] = Lang.T("进入观测"), ["history"] = Lang.T("观测详情"), ["next"] = Lang.T("下一页"),
+        ["pageRegion"] = Lang.T("页码截图区域"), ["recordRegion"] = Lang.T("名称列截图区域"), ["uidRegion"] = Lang.T("UID 截图区域"),
     };
 
     public CaptureProfile? Result { get; private set; }
@@ -62,7 +64,7 @@ internal sealed class DeveloperWindow : Window
     {
         this.defaults = defaults;
         Owner = owner;
-        Title = "开发者模式 · 采集参数";
+        Title = Lang.T("开发者模式 · 采集参数");
         Width = 660;
         Height = 550;
         MinWidth = 550;
@@ -78,24 +80,29 @@ internal sealed class DeveloperWindow : Window
         DockPanel.SetDock(buttons, Dock.Bottom);
         bottom.Children.Add(buttons);
         bottom.Children.Add(error);
-        AddButton(buttons, "位置辅助", (_, _) => new PositionHelperWindow(this, positionFile).ShowDialog());
-        AddButton(buttons, "恢复默认", (_, _) => Fill(this.defaults));
-        AddButton(buttons, "取消", (_, _) => DialogResult = false).IsCancel = true;
-        AddButton(buttons, "保存", (_, _) => Save()).IsDefault = true;
+        AddButton(buttons, Lang.T("位置辅助"), (_, _) => new PositionHelperWindow(this, positionFile).ShowDialog());
+        AddButton(buttons, Lang.T("恢复默认"), (_, _) => Fill(this.defaults));
+        AddButton(buttons, Lang.T("取消"), (_, _) => DialogResult = false).IsCancel = true;
+        AddButton(buttons, Lang.T("保存"), (_, _) => Save()).IsDefault = true;
 
         var tabs = new TabControl();
         root.Children.Add(tabs);
-        var delayTab = AddTab(tabs, "等待时间", "单位为秒，填写 0 或更大的数值，可用小数。");
+        var delayTab = AddTab(tabs, Lang.T("等待时间"), Lang.T("单位为秒，填写 0 或更大的数值，可用小数。"));
         foreach (string key in defaults.Delays.Keys)
-            delays.Add(key, AddRow(delayTab, DelayLabels[key], "秒"));
-        var pointTab = AddTab(tabs, "点击点位", "以主屏幕左上角为原点，X 和 Y 都填写 0–100 的百分比。");
+            delays.Add(key, AddRow(delayTab, DelayLabels[key], Lang.T("秒")));
+        var pointTab = AddTab(tabs, Lang.T("旧版点击点位"), Lang.T("看图采集会自动定位按钮和翻页，以下为旧版坐标配置。"));
         foreach (var entry in defaults.Points.Where(entry => entry.Value.Length == 2))
             points.Add(entry.Key, AddRow(pointTab, PointLabels[entry.Key], "X %", "Y %"));
         foreach (string name in defaults.Pools.Keys)
-            pools.Add(name, AddRow(pointTab, name, "X %", "Y %"));
-        var regionTab = AddTab(tabs, "截图区域", "以主屏幕左上角为原点，顺序为左 X、上 Y、右 X、下 Y，单位均为 %。");
+            pools.Add(name, AddRow(pointTab, Lang.T(name), "X %", "Y %"));
+        var regionTab = AddTab(tabs, Lang.T("截图区域"), Lang.T("UID 区域以游戏画面左上角为原点，填写百分比。看图采集会自动定位页码和名称列。"));
         foreach (var entry in defaults.Points.Where(entry => entry.Value.Length == 4))
-            points.Add(entry.Key, AddRow(regionTab, PointLabels[entry.Key], "左 X %", "上 Y %", "右 X %", "下 Y %"));
+            points.Add(entry.Key, AddRow(regionTab, PointLabels[entry.Key], Lang.T("左 X %"), Lang.T("上 Y %"), Lang.T("右 X %"), Lang.T("下 Y %")));
+        var ocrTab = AddTab(tabs, "OCR", Lang.T("启动时自动加载会同时开启持续复用。仅开启持续复用时，首次采集才加载模型。关闭持续复用后，每次采集单独加载和释放。"));
+        preloadOcr.Checked += (_, _) => keepOcr.IsChecked = true;
+        keepOcr.Unchecked += (_, _) => preloadOcr.IsChecked = false;
+        ocrTab.Children.Add(preloadOcr);
+        ocrTab.Children.Add(keepOcr);
         Fill(profile);
     }
 
@@ -134,6 +141,8 @@ internal sealed class DeveloperWindow : Window
 
     private void Fill(CaptureProfile profile)
     {
+        keepOcr.IsChecked = profile.KeepOcrLoaded;
+        preloadOcr.IsChecked = profile.KeepOcrLoaded && profile.PreloadOcrOnStartup == true;
         foreach (var entry in delays) entry.Value[0].Text = Format(profile.Delays.GetValueOrDefault(entry.Key, defaults.Delays[entry.Key]));
         CopyValues(points, profile.Points, defaults.Points);
         CopyValues(pools, profile.Pools, defaults.Pools);
@@ -158,7 +167,7 @@ internal sealed class DeveloperWindow : Window
             var duration = delays.ToDictionary(entry => entry.Key, entry => Read(entry.Value[0], DelayLabels[entry.Key]));
             var positions = ReadPoints(points, key => PointLabels[key]);
             var poolPositions = ReadPoints(pools, key => key);
-            Result = new(duration, positions, poolPositions);
+            Result = new(duration, positions, poolPositions, keepOcr.IsChecked == true, preloadOcr.IsChecked == true);
             DialogResult = true;
         }
         catch (FormatException failure) { error.Text = failure.Message; }
@@ -170,7 +179,7 @@ internal sealed class DeveloperWindow : Window
             string name = label(entry.Key);
             double[] values = entry.Value.Select(field => Read(field, name, 100)).ToArray();
             if (values.Length == 4 && (values[0] >= values[2] || values[1] >= values[3]))
-                throw new FormatException($"{name}的右、下边界必须大于左、上边界。");
+                throw new FormatException(Lang.T("{0}的右、下边界必须大于左、上边界。", name));
             return values;
         });
 
@@ -179,8 +188,8 @@ internal sealed class DeveloperWindow : Window
         if (!double.TryParse(field.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) ||
             !double.IsFinite(value) || value < 0 || (maximum is int limit && value > limit))
             throw new FormatException(maximum is int upper
-                ? $"{label}请输入 0 到 {upper} 之间的数值。"
-                : $"{label}请输入 0 或更大的数值。");
+                ? Lang.T("{0}请输入 0 到 {1} 之间的数值。", label, upper)
+                : Lang.T("{0}请输入 0 或更大的数值。", label));
         return value;
     }
 }

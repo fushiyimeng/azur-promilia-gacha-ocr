@@ -15,12 +15,16 @@ public partial class MainWindow : Window
     private readonly string stateDirectory = Path.Combine(AppContext.BaseDirectory, "local-state");
     private readonly string pythonSetting = Path.Combine(AppContext.BaseDirectory, "local-state", "python-path.txt");
     private readonly string profilePath = Path.Combine(AppContext.BaseDirectory, "local-state", "capture-profile.json");
+    private readonly string selectedPoolsPath = Path.Combine(AppContext.BaseDirectory, "local-state", "selected-pools.json");
     private readonly Brush selectedBackground = new SolidColorBrush(Color.FromRgb(229, 238, 252));
     private History? history;
     private CaptureProfile? defaultProfile;
     private CaptureProfile? captureProfile;
     private string? selectedPython;
     private CancellationTokenSource? cancellation;
+    private OcrCaptureSession? ocrSession;
+    private CancellationTokenSource? warmupStop;
+    private Task? warmupTask;
     private bool closeWhenDone;
     private bool refreshingAccounts;
     private HistorySnapshot? currentSnapshot;
@@ -28,7 +32,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        Lang.Initialize();
         InitializeComponent();
+        FontFamily = Lang.Font;
         Navigate(OverviewPage, OverviewNav);
         StarFilter.SelectedIndex = 0;
         InitializeCaptureProfile();
@@ -44,12 +50,43 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            SourceStatus.Text = "读取失败";
-            SourceTitle.Text = "无法加载记录";
+            SourceStatus.Text = Lang.T("读取失败");
+            SourceTitle.Text = Lang.T("无法加载记录");
             SourceDetails.Text = error.Message;
             AppendLog(error.Message);
         }
-        PythonLabel.Text = selectedPython ?? "Python 环境将在开始时自动检测";
+        PythonLabel.Text = selectedPython ?? Lang.T("Python 环境将在开始时自动检测");
+        Loaded += (_, _) => StartOcrWarmup();
+    }
+
+    private void StartOcrWarmup()
+    {
+        if (captureProfile is not { KeepOcrLoaded: true, PreloadOcrOnStartup: true } || warmupTask is { IsCompleted: false }
+            || ocrSession is { IsRunning: true }) return;
+        ReleaseOcrSession();
+        warmupStop = new CancellationTokenSource();
+        warmupTask = PrepareOcrAsync(warmupStop.Token);
+    }
+
+    private async Task PrepareOcrAsync(CancellationToken token)
+    {
+        try
+        {
+            string collector = Path.Combine(appDirectory, "collector");
+            string? selected = selectedPython;
+            var python = await Task.Run(() => CaptureProcess.FindPython(selected, collector, token), token);
+            token.ThrowIfCancellationRequested();
+            PythonLabel.Text = python.Executable;
+            // Only the parent directories are used to locate the shared model cache.
+            ocrSession = new OcrCaptureSession(python, collector, Path.Combine(stateDirectory, "runs", "warmup"),
+                line => Dispatcher.BeginInvoke(() => { if (!token.IsCancellationRequested) ReportCollectorLine(line); }));
+            AppendLog(Lang.T("已启动后台 OCR 预热，可直接开始采集。"));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (!token.IsCancellationRequested) AppendLog(Lang.T("OCR 预热启动失败，采集时将重试。{0}", error.Message));
+        }
     }
 
     private void InitializeCaptureProfile()
@@ -58,20 +95,30 @@ public partial class MainWindow : Window
         {
             defaultProfile = CaptureSettings.Read<CaptureProfile>(Path.Combine(appDirectory, "collector", "data", "capture-defaults.json"));
             captureProfile = defaultProfile;
+            var savedPools = LoadCapturePoolSelection();
             foreach (string pool in defaultProfile.Pools.Keys)
-                PoolChecks.Children.Add(new CheckBox { Content = pool, IsChecked = true, Margin = new Thickness(0, 2, 15, 3) });
+            {
+                var check = new CheckBox
+                {
+                    Tag = pool, Content = Lang.T(pool), IsChecked = savedPools.Contains(pool),
+                    Margin = new Thickness(0, 2, 15, 3)
+                };
+                check.Click += (_, _) => SaveCapturePoolSelection();
+                PoolChecks.Children.Add(check);
+            }
             if (File.Exists(profilePath))
             {
                 var saved = CaptureSettings.Read<CaptureProfile>(profilePath);
                 captureProfile = new CaptureProfile(
                     new(defaultProfile.Delays.Concat(saved.Delays).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value)),
                     new(defaultProfile.Points.Concat(saved.Points).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value)),
-                    new(defaultProfile.Pools.Concat(saved.Pools).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value)));
+                    new(defaultProfile.Pools.Concat(saved.Pools).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value)),
+                    saved.KeepOcrLoaded, saved.KeepOcrLoaded && (saved.PreloadOcrOnStartup ?? defaultProfile.PreloadOcrOnStartup) == true);
             }
         }
         catch (Exception error)
         {
-            CaptureStatus.Text = "读取采集设置失败";
+            CaptureStatus.Text = Lang.T("读取采集设置失败");
             AppendLog(error.Message);
         }
     }
@@ -88,15 +135,15 @@ public partial class MainWindow : Window
         AverageValue.Text = History.Average(pools.Sum(pool => pool.CompletedPulls), gold);
         ValueTotal.Text = ((long)total * 160).ToString("N0");
         LuckValue.Text = History.Luck(total, gold, expected);
-        LuckValue.ToolTip = $"按卡池综合五星概率估算期望 {expected:F1} 金，实际获得 {gold} 金。欧皇降世为实际达到期望的 145% 或以上。";
+        LuckValue.ToolTip = Lang.T("按卡池综合五星概率估算期望 {0:F1} 金，实际获得 {1} 金。欧皇降世为实际达到期望的 145% 或以上。", expected, gold);
         PoolList.ItemsSource = pools;
-        PoolScope[] scopes = [new("全部卡池", pools), .. pools.Select(pool => new PoolScope(pool.Name, [pool]))];
+        PoolScope[] scopes = [new(Lang.T("全部卡池"), pools), .. pools.Select(pool => new PoolScope(pool.Name, [pool]))];
         SetPoolScopes(PoolFilter, scopes);
         SetPoolScopes(CollectionFilter, scopes);
-        SourceStatus.Text = total > 0 ? "已加载" : "暂无记录";
-        SourceTitle.Text = previewName ?? (snapshot.Uid is string uid ? $"本地账号 UID {uid}" : total > 0 ? "本地历史记录" : "导入 JSON 或开始采集");
-        string date = snapshot.CapturedAt == default ? "本地 JSON 数据" : $"{snapshot.CapturedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
-        SourceDetails.Text = $"{date} · 已获取 {pools.Length} 个卡池";
+        SourceStatus.Text = total > 0 ? Lang.T("已加载") : Lang.T("暂无记录");
+        SourceTitle.Text = previewName ?? (snapshot.Uid is string uid ? Lang.T("本地账号 UID {0}", uid) : total > 0 ? Lang.T("本地历史记录") : Lang.T("导入 JSON 或开始采集"));
+        string date = snapshot.CapturedAt == default ? Lang.T("本地 JSON 数据") : $"{snapshot.CapturedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
+        SourceDetails.Text = Lang.T("{0} · 已获取 {1} 个卡池", date, pools.Length);
     }
 
     private static void SetPoolScopes(ComboBox filter, PoolScope[] scopes)
@@ -111,7 +158,7 @@ public partial class MainWindow : Window
         if (CollectionFilter.SelectedItem is not PoolScope scope || history is null) return;
         int gold = scope.Pools.Sum(pool => pool.GoldCount);
         int limited = scope.Pools.Where(pool => pool.Type.EndsWith("_limited", StringComparison.Ordinal)).Sum(pool => pool.GoldCount);
-        CollectionSummary.Text = gold == 0 ? "暂无五星" : $"共 {gold} 金 · 限定池 {limited} 金 · 其他池 {gold - limited} 金";
+        CollectionSummary.Text = gold == 0 ? Lang.T("暂无五星") : Lang.T("共 {0} 金 · 限定池 {1} 金 · 其他池 {2} 金", gold, limited, gold - limited);
         CollectionList.ItemsSource = history.Collection(scope.Pools);
     }
 
@@ -125,7 +172,7 @@ public partial class MainWindow : Window
         image.EndInit();
         var preview = new Window
         {
-            Owner = this, Title = $"{item.Name} · 立绘", Width = 680, Height = 720,
+            Owner = this, Title = Lang.T("{0} · 立绘", Lang.Item(item.Name)), Width = 680, Height = 720,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = new SolidColorBrush(Color.FromRgb(247, 244, 238)),
             Content = new Image { Source = image, Stretch = Stretch.Uniform, Margin = new Thickness(12) },
@@ -172,11 +219,11 @@ public partial class MainWindow : Window
         string search = NameFilter.Text.Trim();
         var rows = scope.Pools.SelectMany(pool => pool.Draws.Select((draw, index) => (pool.Name, Draw: draw, Index: index + 1)))
             .Where(row => (star is null || (row.Draw.Star?.ToString() ?? "?") == star) &&
-                row.Draw.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+                (row.Draw.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || Lang.Item(row.Draw.Name).Contains(search, StringComparison.OrdinalIgnoreCase)))
             .Select(row => new RecordRow(row.Name, row.Index, row.Draw.Name, row.Draw.Star))
             .ToArray();
         RecordTable.ItemsSource = rows;
-        MatchingCount.Text = $"{rows.Length} 条记录";
+        MatchingCount.Text = Lang.T("{0} 条记录", rows.Length);
     }
 
     private void SelectAllCapturePools(object sender, RoutedEventArgs e) => SetCapturePoolChecks(true);
@@ -185,40 +232,76 @@ public partial class MainWindow : Window
     private void SetCapturePoolChecks(bool selected)
     {
         foreach (CheckBox check in PoolChecks.Children) check.IsChecked = selected;
+        SaveCapturePoolSelection();
+    }
+
+    private HashSet<string> LoadCapturePoolSelection()
+    {
+        try
+        {
+            if (File.Exists(selectedPoolsPath))
+                return CaptureSettings.Read<string[]>(selectedPoolsPath).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException
+            or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            AppendLog(Lang.T("读取采集设置失败") + " " + error.Message);
+        }
+        return new HashSet<string>(StringComparer.Ordinal);
+    }
+
+    private string[] SelectedCapturePools() => PoolChecks.Children.Cast<CheckBox>()
+        .Where(check => check.IsChecked == true).Select(check => (string)check.Tag).ToArray();
+
+    private void SaveCapturePoolSelection()
+    {
+        try
+        {
+            CaptureSettings.Write(selectedPoolsPath, SelectedCapturePools());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            CaptureStatus.Text = Lang.T("采集参数保存失败。");
+            AppendLog(error.Message);
+        }
     }
 
     private void EditCaptureProfile(object sender, RoutedEventArgs e)
     {
         if (captureProfile is null || defaultProfile is null) return;
-        var editor = new DeveloperWindow(this, captureProfile, defaultProfile, Path.Combine(stateDirectory, "positions.json"));
+        var editor = new DeveloperWindow(sender as Window ?? this, captureProfile, defaultProfile, Path.Combine(stateDirectory, "positions.json"));
         if (editor.ShowDialog() != true || editor.Result is null) return;
         try
         {
             CaptureSettings.Write(profilePath, editor.Result);
             captureProfile = editor.Result;
-            CaptureStatus.Text = "已保存采集参数。";
+            if (!captureProfile.KeepOcrLoaded) ReleaseOcrSession();
+            else StartOcrWarmup();
+            CaptureStatus.Text = Lang.T("已保存采集参数。");
         }
         catch (Exception error)
         {
-            CaptureStatus.Text = "采集参数保存失败。";
+            CaptureStatus.Text = Lang.T("采集参数保存失败。");
             AppendLog(error.Message);
         }
     }
 
     private void SelectPython(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Title = "选择原采集环境的 Python", Filter = "Python (python.exe)|python.exe|可执行文件 (*.exe)|*.exe" };
+        var picker = new OpenFileDialog { Title = Lang.T("选择原采集环境的 Python"), Filter = Lang.T("Python (python.exe)|python.exe|可执行文件 (*.exe)|*.exe") };
         if (picker.ShowDialog(this) != true) return;
         try
         {
             Directory.CreateDirectory(stateDirectory);
             File.WriteAllText(pythonSetting, picker.FileName);
+            if (selectedPython != picker.FileName) ReleaseOcrSession();
             selectedPython = picker.FileName;
             PythonLabel.Text = selectedPython;
+            StartOcrWarmup();
         }
         catch (Exception error)
         {
-            CaptureStatus.Text = "保存 Python 路径失败";
+            CaptureStatus.Text = Lang.T("保存 Python 路径失败");
             AppendLog(error.Message);
         }
     }
@@ -227,11 +310,10 @@ public partial class MainWindow : Window
     {
         if (cancellation is not null) return;
         Navigate(CapturePage, CaptureNav);
-        string[] selectedPools = PoolChecks.Children.Cast<CheckBox>().Where(check => check.IsChecked == true)
-            .Select(check => (string)check.Content).ToArray();
+        string[] selectedPools = SelectedCapturePools();
         if (captureProfile is null || selectedPools.Length == 0)
         {
-            CaptureStatus.Text = captureProfile is null ? "采集设置未加载。" : "请至少勾选一个卡池。";
+            CaptureStatus.Text = captureProfile is null ? Lang.T("采集设置未加载。") : Lang.T("请至少勾选一个卡池。");
             return;
         }
         var request = new CaptureRequest(captureProfile, selectedPools);
@@ -240,48 +322,72 @@ public partial class MainWindow : Window
         cancellation = stop;
         SetRunning(true);
         CaptureLog.Clear();
-        CaptureStatus.Text = "正在检测 Python 采集环境…";
+        CaptureStatus.Text = Lang.T("正在检测 Python 采集环境…");
         try
         {
             Directory.CreateDirectory(stateDirectory);
             using var captureLock = new FileStream(Path.Combine(stateDirectory, "capture.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             history ??= new History(appDirectory, stateDirectory);
             string collector = Path.Combine(appDirectory, "collector");
-            PythonCommand python = await CaptureProcess.FindPython(selectedPython, collector, stop.Token);
+            if (warmupTask is not null) await warmupTask.WaitAsync(stop.Token);
+            stop.Token.ThrowIfCancellationRequested();
+            if (ocrSession is { IsRunning: false }) ReleaseOcrSession();
+            PythonCommand python = ocrSession?.Python ?? await CaptureProcess.FindPython(selectedPython, collector, stop.Token);
             PythonLabel.Text = python.Executable;
             string runDirectory = Path.Combine(stateDirectory, "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(runDirectory);
             CaptureSettings.Write(Path.Combine(runDirectory, "request.json"), request);
-            AppendLog($"采集卡池  {string.Join("、", selectedPools)}");
-            AppendLog($"本次采集目录  {runDirectory}");
-            CaptureStatus.Text = "正在预热 OCR。请将游戏置于主屏幕前台。";
-            int code = await CaptureProcess.Collect(python, collector, runDirectory,
-                line => Dispatcher.BeginInvoke(() => ReportCollectorLine(line)), stop.Token);
-            if (code != 0) throw new InvalidOperationException($"采集结束，退出代码 {code}。请查看下方日志。");
+            AppendLog(Lang.T("本次采集卡池") + "  " + string.Join(", ", selectedPools.Select(s => Lang.T(s))));
+            AppendLog(Lang.T("本次采集目录  {0}", runDirectory));
+            CaptureStatus.Text = Lang.T("正在启动采集，请将游戏窗口置于前台。");
+            void Output(string line) => Dispatcher.BeginInvoke(() => ReportCollectorLine(line));
+            int code;
+            if (request.Profile.KeepOcrLoaded)
+            {
+                if (ocrSession is not null) AppendLog(Lang.T("复用常驻 OCR 进程。"));
+                ocrSession ??= new OcrCaptureSession(python, collector, runDirectory, Output);
+                code = await ocrSession.Collect(runDirectory, Output, stop.Token);
+            }
+            else
+            {
+                code = await CaptureProcess.Collect(python, collector, runDirectory, Output, stop.Token);
+            }
+            if (code == 2)
+            {
+                CaptureStatus.Text = Lang.T("采集已停止，已有记录已保留。");
+                return;
+            }
+            if (code != 0) throw new InvalidOperationException(Lang.T("采集结束，退出代码 {0}。请查看下方日志。", code));
             stop.Token.ThrowIfCancellationRequested();
-            var snapshot = history.ReadCapture(Path.Combine(runDirectory, "by_pool"), selectedPools);
+            var (snapshot, result) = history.ReadCapture(runDirectory, selectedPools);
+            string skipped = Lang.T("空池 {0} 个，识别失败 {1} 个。", result.Empty.Length, result.Failed.Length);
+            if (result.Completed.Length == 0)
+            {
+                CaptureStatus.Text = Lang.T("本次没有可更新的记录。{0}已有记录已保留。", skipped);
+                return;
+            }
             string uidFile = Path.Combine(runDirectory, "uid.txt");
             string? uid = File.Exists(uidFile) ? File.ReadAllText(uidFile).Trim() : null;
             if (!History.ValidUid(uid))
-                uid = History.ValidUid(fallbackUid) ? fallbackUid : PromptUid("未识别到 UID，请输入本次采集的账号 UID。", fallbackUid);
+                uid = History.ValidUid(fallbackUid) ? fallbackUid : PromptUid(Lang.T("未识别到 UID，请输入本次采集的账号 UID。"), fallbackUid);
             if (uid is null)
             {
-                previewName = "本次采集 · 待保存到账号";
+                previewName = Lang.T("本次采集 · 待保存到账号");
                 ApplyHistory(snapshot);
                 RefreshAccounts(null, preview: true);
-                CaptureStatus.Text = "采集完成。可用「保存到本地记录」补填 UID。";
+                CaptureStatus.Text = Lang.T("采集完成。{0}可用「保存到本地记录」补填 UID。", skipped);
                 return;
             }
-            SaveToAccount(snapshot, uid, selectedPools);
-            CaptureStatus.Text = $"已保存至 UID {uid}，更新 {selectedPools.Length} 个卡池、{selectedPools.Sum(pool => snapshot.Pools[pool].Length)} 条记录。";
+            SaveToAccount(snapshot, uid, result.Completed);
+            CaptureStatus.Text = Lang.T("已保存至 UID {0}，更新 {1} 个卡池、{2} 条记录。{3}", uid, result.Completed.Length, snapshot.Pools.Values.Sum(rows => rows.Length), skipped);
         }
         catch (OperationCanceledException)
         {
-            CaptureStatus.Text = "采集已停止。";
+            CaptureStatus.Text = Lang.T("采集已停止。");
         }
         catch (Exception error)
         {
-            CaptureStatus.Text = "采集未完成。";
+            CaptureStatus.Text = Lang.T("采集未完成。");
             AppendLog(error.Message);
         }
         finally
@@ -298,13 +404,18 @@ public partial class MainWindow : Window
         if (cancellation is null || cancellation.IsCancellationRequested) return;
         if (line.Contains("请在游戏里按 F3", StringComparison.Ordinal))
         {
-            CaptureStatus.Text = "等待游戏中的 F3，限时 120 秒。";
+            CaptureStatus.Text = Lang.T("等待游戏中的 F3（限时 120 秒），OCR 在后台准备。");
             SystemSounds.Asterisk.Play();
         }
-        else if (line.Contains("开始自动流程", StringComparison.Ordinal))
-            CaptureStatus.Text = "正在采集，请保持游戏在前台。";
+        else if (line.Contains("F3 已暂停采集", StringComparison.Ordinal))
+            CaptureStatus.Text = Lang.T("采集已暂停。在游戏中按 F3 继续，F4 停止。");
+        else if (line.Contains("开始自动流程", StringComparison.Ordinal) || line.Contains("F3 已继续采集", StringComparison.Ordinal)
+                 || line.Contains("采集快捷键", StringComparison.Ordinal))
+            CaptureStatus.Text = Lang.T("正在采集，F3 暂停，F4 停止。");
+        else if (line.Contains("名称截图完成，等待剩余卡池整理", StringComparison.Ordinal))
+            CaptureStatus.Text = Lang.T("截图已完成，正在等待剩余卡池整理。");
         else if (line.Contains("[阶段", StringComparison.Ordinal))
-            CaptureStatus.Text = line[line.IndexOf("[阶段", StringComparison.Ordinal)..];
+            CaptureStatus.Text = Lang.T(line[line.IndexOf("[阶段", StringComparison.Ordinal)..]);
     }
 
     private void AppendLog(string line)
@@ -318,7 +429,7 @@ public partial class MainWindow : Window
         StartButton.IsEnabled = !running;
         QuickStart.IsEnabled = !running;
         PythonButton.IsEnabled = !running;
-        DeveloperButton.IsEnabled = !running;
+        SettingsButton.IsEnabled = !running;
         PoolChecks.IsEnabled = !running;
         SelectAllPoolsButton.IsEnabled = !running;
         ClearPoolsButton.IsEnabled = !running;
@@ -332,16 +443,31 @@ public partial class MainWindow : Window
 
     private void CancelCapture(object sender, RoutedEventArgs e)
     {
-        CaptureStatus.Text = "正在停止采集…";
+        CaptureStatus.Text = Lang.T("正在停止采集…");
         CancelButton.IsEnabled = false;
         cancellation?.Cancel();
     }
 
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
-        if (cancellation is null) return;
+        if (cancellation is null)
+        {
+            ReleaseOcrSession();
+            return;
+        }
         e.Cancel = true;
         closeWhenDone = true;
         cancellation.Cancel();
+        ocrSession?.Stop();
+    }
+
+    private void ReleaseOcrSession()
+    {
+        warmupStop?.Cancel();
+        warmupStop?.Dispose();
+        warmupStop = null;
+        warmupTask = null;
+        ocrSession?.Dispose();
+        ocrSession = null;
     }
 }

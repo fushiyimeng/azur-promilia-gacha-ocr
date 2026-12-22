@@ -54,7 +54,7 @@ internal sealed class PositionHelperWindow : Window
         this.stateFile = stateFile;
         log = new(new PositionHotkey(Key.F8, ModifierKeys.None), []);
         Owner = owner;
-        Title = "位置辅助";
+        Title = Lang.T("位置辅助");
         Width = 570;
         Height = 420;
         MinWidth = 490;
@@ -68,10 +68,10 @@ internal sealed class PositionHelperWindow : Window
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
         var shortcut = new StackPanel { Orientation = Orientation.Horizontal };
-        shortcut.Children.Add(new TextBlock { Text = "保存坐标快捷键", Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
+        shortcut.Children.Add(new TextBlock { Text = Lang.T("保存坐标快捷键"), Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
         shortcut.Children.Add(hotkeyField);
         top.Children.Add(shortcut);
-        top.Children.Add(new TextBlock { Text = "点快捷键框后按新的键或组合键。把鼠标移到目标位置，按快捷键保存，无需切回本窗口。",
+        top.Children.Add(new TextBlock { Text = Lang.T("点快捷键框后按新的键或组合键。把鼠标移到目标位置，按快捷键保存，无需切回本窗口。"),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
         top.Children.Add(live);
         top.Children.Add(status);
@@ -79,29 +79,29 @@ internal sealed class PositionHelperWindow : Window
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bottom);
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        var copy = new Button { Content = "复制选中坐标", Padding = new Thickness(8, 3, 8, 3), IsEnabled = false };
-        var delete = new Button { Content = "删除选中坐标", Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
+        var copy = new Button { Content = Lang.T("复制选中坐标"), Padding = new Thickness(8, 3, 8, 3), IsEnabled = false };
+        var delete = new Button { Content = Lang.T("删除选中坐标"), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
         actions.Children.Add(copy);
         actions.Children.Add(delete);
         DockPanel.SetDock(actions, Dock.Right);
         bottom.Children.Add(actions);
-        bottom.Children.Add(new TextBlock { Text = "百分比以主屏幕为基准。", VerticalAlignment = VerticalAlignment.Center });
+        bottom.Children.Add(new TextBlock { Text = Lang.T("百分比以主屏幕为基准。"), VerticalAlignment = VerticalAlignment.Center });
         copy.Click += (_, _) => CopyPosition();
         delete.Click += (_, _) => DeletePosition();
         history.SelectionChanged += (_, _) => copy.IsEnabled = delete.IsEnabled = history.SelectedItem is PositionSample;
-        AddColumn("时间", nameof(PositionSample.TimeLabel), 110);
-        AddColumn("绝对坐标（px）", nameof(PositionSample.PixelLabel), 128);
-        AddColumn("主屏百分比（X, Y）", nameof(PositionSample.PercentLabel), 173);
+        AddColumn(Lang.T("时间"), nameof(PositionSample.TimeLabel), 110);
+        AddColumn(Lang.T("绝对坐标（px）"), nameof(PositionSample.PixelLabel), 128);
+        AddColumn(Lang.T("主屏百分比（X, Y）"), nameof(PositionSample.PercentLabel), 173);
         root.Children.Add(history);
 
         hotkeyField.PreviewKeyDown += ChooseHotkey;
-        System.Windows.Automation.AutomationProperties.SetName(hotkeyField, "保存坐标快捷键");
+        System.Windows.Automation.AutomationProperties.SetName(hotkeyField, Lang.T("保存坐标快捷键"));
         SourceInitialized += StartListening;
         Closing += StopListening;
         refresh.Tick += (_, _) =>
         {
             if (TryPosition(out PositionSample? sample))
-                live.Text = $"{sample!.PixelLabel} px    ·    {sample.PercentLabel}{(sample.OnPrimary ? "" : "  副屏")}";
+                live.Text = $"{sample!.PixelLabel} px    ·    {sample.PercentLabel}{(sample.OnPrimary ? "" : "  " + Lang.T("副屏"))}";
         };
     }
 
@@ -118,9 +118,9 @@ internal sealed class PositionHelperWindow : Window
         {
             log = ReadLog();
             ShowHistory();
-            if (Register(log.Hotkey)) status.Text = $"按 {activeHotkey} 保存坐标。";
+            if (Register(log.Hotkey)) status.Text = Lang.T("按 {0} 保存坐标。", activeHotkey!);
         }
-        catch (Exception error) { status.Text = $"读取位置记录失败。{error.Message}"; }
+        catch (Exception error) { status.Text = Lang.T("读取位置记录失败。{0}", error.Message); }
         RefreshHotkeyLabel();
         refresh.Start();
     }
@@ -145,9 +145,9 @@ internal sealed class PositionHelperWindow : Window
         try
         {
             UpdateLog(existing => existing with { Hotkey = requested });
-            status.Text = $"已保存快捷键 {requested}。把鼠标移到目标位置后即可使用。";
+            status.Text = Lang.T("已保存快捷键 {0}。把鼠标移到目标位置后即可使用。", requested);
         }
-        catch (Exception error) { status.Text = $"快捷键已生效，但配置写入失败。{error.Message}"; }
+        catch (Exception error) { status.Text = Lang.T("快捷键已生效，但配置写入失败。{0}", error.Message); }
     }
 
     private bool Register(PositionHotkey hotkey)
@@ -158,7 +158,7 @@ internal sealed class PositionHelperWindow : Window
         // WPF ModifierKeys flags use the same bit assignments as RegisterHotKey.
         if (source is null || key <= 0 || !RegisterHotKey(source.Handle, id, (uint)hotkey.Modifiers | NoRepeat, (uint)key))
         {
-            status.Text = activeHotkey is null ? $"无法使用 {hotkey}，请选另一个快捷键。" : $"无法使用 {hotkey}，仍使用 {activeHotkey}。";
+            status.Text = activeHotkey is null ? Lang.T("无法使用 {0}，请选另一个快捷键。", hotkey) : Lang.T("无法使用 {0}，仍使用 {1}。", hotkey, activeHotkey);
             return false;
         }
         if (registeredId != 0) UnregisterHotKey(source.Handle, registeredId);
@@ -167,7 +167,7 @@ internal sealed class PositionHelperWindow : Window
         return true;
     }
 
-    private void RefreshHotkeyLabel() => hotkeyField.Text = activeHotkey?.ToString() ?? "未设置";
+    private void RefreshHotkeyLabel() => hotkeyField.Text = activeHotkey?.ToString() ?? Lang.T("未设置");
 
     private IntPtr HandleMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -183,7 +183,7 @@ internal sealed class PositionHelperWindow : Window
     {
         if (!TryPosition(out PositionSample? sample))
         {
-            status.Text = "无法读取鼠标位置。";
+            status.Text = Lang.T("无法读取鼠标位置。");
             return;
         }
         try
@@ -191,9 +191,9 @@ internal sealed class PositionHelperWindow : Window
             UpdateLog(existing => existing with { Samples = [sample!, .. existing.Samples] });
             ShowHistory();
             history.SelectedIndex = 0;
-            status.Text = sample!.OnPrimary ? "坐标已保存。" : "副屏坐标已保存。该百分比超出主屏范围。";
+            status.Text = sample!.OnPrimary ? Lang.T("坐标已保存。") : Lang.T("副屏坐标已保存。该百分比超出主屏范围。");
         }
-        catch (Exception error) { status.Text = $"保存坐标失败。{error.Message}"; }
+        catch (Exception error) { status.Text = Lang.T("保存坐标失败。{0}", error.Message); }
     }
 
     private void CopyPosition()
@@ -202,9 +202,9 @@ internal sealed class PositionHelperWindow : Window
         try
         {
             Clipboard.SetText($"{sample.PixelLabel} px\t{sample.PercentLabel}");
-            status.Text = "已复制选中坐标。";
+            status.Text = Lang.T("已复制选中坐标。");
         }
-        catch (ExternalException error) { status.Text = $"复制失败。{error.Message}"; }
+        catch (ExternalException error) { status.Text = Lang.T("复制失败。{0}", error.Message); }
     }
 
     private void DeletePosition()
@@ -214,9 +214,9 @@ internal sealed class PositionHelperWindow : Window
         {
             UpdateLog(existing => existing with { Samples = existing.Samples.Where(sample => sample != selected).ToArray() });
             ShowHistory();
-            status.Text = "已删除选中坐标。";
+            status.Text = Lang.T("已删除选中坐标。");
         }
-        catch (Exception error) { status.Text = $"删除坐标失败。{error.Message}"; }
+        catch (Exception error) { status.Text = Lang.T("删除坐标失败。{0}", error.Message); }
     }
 
     private PositionLog ReadLog() => File.Exists(stateFile) ? CaptureSettings.Read<PositionLog>(stateFile) : log;

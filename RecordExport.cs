@@ -12,7 +12,7 @@ namespace GachaDesktop;
 
 internal static class RecordExport
 {
-    private static readonly string[] Headers = ["UID", "卡池", "记录序号", "名称", "星级"];
+    private static string[] Headers => ["UID", Lang.T("卡池"), Lang.T("记录序号"), Lang.T("名称"), Lang.T("星级")];
     private const string SpreadsheetNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
     public static void Data(string path, int format, HistorySnapshot snapshot, RecordRow[]? visibleRows)
@@ -33,7 +33,7 @@ internal static class RecordExport
     }
 
     private static string[] Values(string? uid, RecordRow row) =>
-        [uid ?? "", row.Pool, row.Index.ToString(CultureInfo.InvariantCulture), row.Name, row.Star?.ToString(CultureInfo.InvariantCulture) ?? ""];
+        [uid ?? "", row.DisplayPool, row.Index.ToString(CultureInfo.InvariantCulture), row.DisplayName, row.Star?.ToString(CultureInfo.InvariantCulture) ?? ""];
 
     private static string CsvCell(string text)
     {
@@ -56,7 +56,7 @@ internal static class RecordExport
             </Types>
             """);
         WritePart(zip, "_rels/.rels", $"<Relationships xmlns='{package}'><Relationship Id='rId1' Type='{relationships}/officeDocument' Target='xl/workbook.xml'/></Relationships>");
-        WritePart(zip, "xl/workbook.xml", $"<workbook xmlns='{SpreadsheetNs}' xmlns:r='{relationships}'><sheets><sheet name='抽卡记录' sheetId='1' r:id='rId1'/></sheets></workbook>");
+        WritePart(zip, "xl/workbook.xml", $"<workbook xmlns='{SpreadsheetNs}' xmlns:r='{relationships}'><sheets><sheet name='{Lang.T("抽卡记录")}'  sheetId='1' r:id='rId1'/></sheets></workbook>");
         WritePart(zip, "xl/_rels/workbook.xml.rels", $"<Relationships xmlns='{package}'><Relationship Id='rId1' Type='{relationships}/worksheet' Target='worksheets/sheet1.xml'/></Relationships>");
         using var sheet = zip.CreateEntry("xl/worksheets/sheet1.xml").Open();
         using var xml = XmlWriter.Create(sheet, new XmlWriterSettings { Encoding = new UTF8Encoding(false) });
@@ -112,22 +112,22 @@ internal static class RecordExport
         const int width = 860, top = 118, rowHeight = 28;
         SavePng(path, width, top + (double)rows.Length * rowHeight + 16, (drawing, band) =>
         {
-            Text(drawing, "抽卡记录", 18, 18, 23, 800);
-            Text(drawing, $"{scope} · {(uid is null ? "" : $"UID {uid} · ")}{rows.Length:N0} 条 · 星级 {star}{(search.Length == 0 ? "" : $" · 搜索 {search}")}", 18, 56, 13, 820);
+            Text(drawing, Lang.T("抽卡记录"), 18, 18, 23, 800);
+        Text(drawing, $"{scope} · {(uid is null ? "" : $"UID {uid} · ")}{Lang.T("{0} 条记录", rows.Length)} · {Lang.T("星级")} {star}{(search.Length == 0 ? "" : $" · {Lang.T("名称")} {search}")}", 18, 56, 13, 820);
             drawing.DrawRectangle(Brushes.AliceBlue, null, new Rect(16, 84, 828, 34));
-            Text(drawing, "卡池", 24, 91, 13, 150);
-            Text(drawing, "记录序号", 180, 91, 13, 120);
-            Text(drawing, "名称", 300, 91, 13, 420);
-            Text(drawing, "星级", 746, 91, 13, 88);
+            Text(drawing, Lang.T("卡池"), 24, 91, 13, 150);
+            Text(drawing, Lang.T("记录序号"), 180, 91, 13, 120);
+            Text(drawing, Lang.T("名称"), 300, 91, 13, 420);
+            Text(drawing, Lang.T("星级"), 746, 91, 13, 88);
             for (int i = Math.Max(0, (int)Math.Floor((band.Top - top) / rowHeight));
                 i < rows.Length && top + i * rowHeight < band.Bottom; i++)
             {
                 double y = top + i * rowHeight;
                 var row = rows[i];
                 if (i % 2 == 1) drawing.DrawRectangle(Brushes.WhiteSmoke, null, new Rect(16, y, 828, rowHeight));
-                Text(drawing, row.Pool, 24, y + 5, 13, 150);
+                Text(drawing, row.DisplayPool, 24, y + 5, 13, 150);
                 Text(drawing, row.Index.ToString(CultureInfo.InvariantCulture), 180, y + 5, 13, 115);
-                Text(drawing, row.Name, 300, y + 5, 13, 420);
+                Text(drawing, row.DisplayName, 300, y + 5, 13, 420);
                 Text(drawing, row.Rating, 746, y + 5, 13, 88);
             }
         });
@@ -160,7 +160,7 @@ internal static class RecordExport
         const int scale = 3, bandPixels = 384;
         int pixelsWide = checked((int)Math.Ceiling(width * scale));
         int pixelsHigh = checked((int)Math.Ceiling(height * scale));
-        if (pixelsWide <= 0 || pixelsHigh <= 0) throw new InvalidOperationException("页面没有可导出的内容。");
+        if (pixelsWide <= 0 || pixelsHigh <= 0) throw new InvalidOperationException(Lang.T("页面没有可导出的内容。"));
         WriteAtomic(path, output =>
         {
             using var png = new ScanlinePng(output, pixelsWide, pixelsHigh, scale * 96);

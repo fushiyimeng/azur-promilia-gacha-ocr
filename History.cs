@@ -11,8 +11,10 @@ internal sealed record PityRule([property: JsonPropertyName("hard_pity")] int Li
     [property: JsonPropertyName("comprehensive_rate")] double Rate);
 internal sealed record PoolRule(string Type, [property: JsonPropertyName("five_star")] PityRule Pity);
 internal sealed record HistorySnapshot(DateTimeOffset CapturedAt, Dictionary<string, Draw[]> Pools, string? Uid = null);
+internal sealed record CaptureResult(string[] Completed, string[] Empty, string[] Failed);
 internal sealed record CollectionItem(string Name, int Count, ImageSource? Portrait, string? ArtPath)
 {
+    public string DisplayName => Lang.Item(Name);
     public string Initial => Portrait is null ? Name[..1] : "";
     public bool HasArt => ArtPath is not null;
 }
@@ -20,13 +22,19 @@ internal sealed record CollectionItem(string Name, int Count, ImageSource? Portr
 internal sealed record ChartRow(string Label, string Initial, ImageSource? Portrait, double Portion, Brush Color);
 internal sealed record PoolView(string Name, string Type, Draw[] Draws, int GoldCount, int CompletedPulls, double ExpectedGold, ChartRow[] Rows)
 {
-    public string Summary => $"共 {Draws.Length} 抽 · {GoldCount} 金 · 平均出金 {History.Average(CompletedPulls, GoldCount)}";
+    public string DisplayName => Lang.T(Name);
+    public string Summary => Lang.T("共 {0} 抽 · {1} 金 · 平均出金 {2}", Draws.Length, GoldCount, History.Average(CompletedPulls, GoldCount));
 }
 
-internal sealed record PoolScope(string Name, PoolView[] Pools);
+internal sealed record PoolScope(string Name, PoolView[] Pools)
+{
+    public string DisplayName => Lang.T(Name);
+}
 internal sealed record RecordRow(string Pool, int Index, string Name, int? Star)
 {
-    public string Rating => Star is int value ? $"{value} 星" : "未知";
+    public string DisplayName => Lang.Item(Name);
+    public string DisplayPool => Lang.T(Pool);
+    public string Rating => Star is int value ? Lang.T("{0} 星", value) : Lang.T("未知");
 }
 
 internal sealed class History
@@ -76,7 +84,7 @@ internal sealed class History
         var snapshot = ReadJson<HistorySnapshot>(path);
         foreach (var (pool, records) in snapshot.Pools)
         {
-            if (!rules.ContainsKey(pool)) throw new InvalidDataException($"无法识别卡池「{pool}」。");
+            if (!rules.ContainsKey(pool)) throw new InvalidDataException(Lang.T("无法识别卡池「{0}」。", pool));
             Validate(pool, records, requireRecords: false);
         }
         return snapshot;
@@ -85,7 +93,7 @@ internal sealed class History
     public static bool ValidUid(string? uid) => uid is { Length: >= 1 and <= 32 } && uid.All(char.IsAsciiDigit);
 
     private string AccountFile(string uid) => ValidUid(uid) ? Path.Combine(accountsDirectory, uid, "records.json")
-        : throw new InvalidDataException("UID 必须由 1–32 位数字组成。");
+        : throw new InvalidDataException(Lang.T("UID 必须由 1–32 位数字组成。"));
 
     public string[] Accounts() => Directory.Exists(accountsDirectory)
         ? Directory.EnumerateDirectories(accountsDirectory).Select(Path.GetFileName).OfType<string>()
@@ -112,10 +120,14 @@ internal sealed class History
         return saved;
     }
 
-    public HistorySnapshot ReadCapture(string resultDirectory, string[] selectedPools)
+    public (HistorySnapshot Snapshot, CaptureResult Result) ReadCapture(string runDirectory, string[] selectedPools)
     {
-        var updates = ReadPools(resultDirectory, selectedPools, requireRecords: true);
-        return new HistorySnapshot(DateTimeOffset.Now, updates);
+        var result = ReadJson<CaptureResult>(Path.Combine(runDirectory, "capture-result.json"));
+        string[] reported = [.. result.Completed, .. result.Empty, .. result.Failed];
+        if (!reported.Order(StringComparer.Ordinal).SequenceEqual(selectedPools.Order(StringComparer.Ordinal)))
+            throw new InvalidDataException(Lang.T("采集结果与已选卡池不一致。"));
+        var updates = ReadPools(Path.Combine(runDirectory, "by_pool"), result.Completed, requireRecords: true);
+        return (new HistorySnapshot(DateTimeOffset.Now, updates), result);
     }
 
     public (HistorySnapshot Snapshot, string[] IncludedPools) Import(IEnumerable<string> paths)
@@ -125,23 +137,23 @@ internal sealed class History
         DateTimeOffset capturedAt = default;
         void AddPool(string name, JsonElement element)
         {
-            if (!rules.ContainsKey(name)) throw new InvalidDataException($"无法识别卡池「{name}」。分池数组文件应以卡池名称命名。");
+            if (!rules.ContainsKey(name)) throw new InvalidDataException(Lang.T("无法识别卡池「{0}」。分池数组文件应以卡池名称命名。", name));
             var rows = element.Deserialize<Draw[]>(JsonOptions);
             Validate(name, rows, requireRecords: false);
             if (!imported.TryAdd(name, rows!) && !imported[name].SequenceEqual(rows!))
-                throw new InvalidDataException($"多个文件包含不同的「{name}」记录，请选择该卡池的一份记录。");
+                throw new InvalidDataException(Lang.T("多个文件包含不同的「{0}」记录，请选择该卡池的一份记录。", name));
         }
         foreach (string file in paths)
         {
             using var document = JsonDocument.Parse(File.ReadAllText(file));
             JsonElement root = document.RootElement;
             if (root.ValueKind == JsonValueKind.Array) { AddPool(Path.GetFileNameWithoutExtension(file), root); continue; }
-            if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{Path.GetFileName(file)} 的 JSON 格式无效。");
+            if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Lang.T("{0} 的 JSON 格式无效。", Path.GetFileName(file)));
             if (root.TryGetProperty("uid", out var id) && id.ValueKind != JsonValueKind.Null)
             {
                 string? candidate = id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText();
                 if (!ValidUid(candidate) || (uid is not null && uid != candidate))
-                    throw new InvalidDataException("导入文件的 UID 无效或属于不同账号。");
+                    throw new InvalidDataException(Lang.T("导入文件的 UID 无效或属于不同账号。"));
                 uid = candidate;
             }
             if (root.TryGetProperty("capturedAt", out var timestamp) && timestamp.ValueKind == JsonValueKind.String &&
@@ -155,13 +167,17 @@ internal sealed class History
             else
                 foreach (var pool in root.EnumerateObject().Where(pool => rules.ContainsKey(pool.Name))) AddPool(pool.Name, pool.Value);
         }
-        if (imported.Count == 0) throw new InvalidDataException("所选 JSON 没有可分析的卡池记录。");
+        if (imported.Count == 0) throw new InvalidDataException(Lang.T("所选 JSON 没有可分析的卡池记录。"));
         return (new HistorySnapshot(capturedAt, imported, uid), imported.Keys.ToArray());
     }
 
     public PoolView[] MakeViews(HistorySnapshot snapshot) => rules
         .Where(entry => snapshot.Pools.GetValueOrDefault(entry.Key) is { Length: > 0 })
-        .Select(entry => MakePool(entry.Key, entry.Value, snapshot.Pools[entry.Key])).ToArray();
+        .Select(entry => MakePool(entry.Key, entry.Value, snapshot.Pools[entry.Key].Select(draw =>
+        {
+            string canonical = Lang.CanonicalKoreanName(draw.Name);
+            return canonical == draw.Name ? draw : draw with { Name = canonical };
+        }).ToArray())).ToArray();
 
     public CollectionItem[] Collection(IEnumerable<PoolView> pools) => pools.SelectMany(pool => pool.Draws)
         .Where(draw => draw.Star == 5).GroupBy(draw => draw.Name)
@@ -173,14 +189,14 @@ internal sealed class History
 
     public static string Luck(int pulls, int gold, double expected)
     {
-        if (pulls < 20 || expected <= 0) return "记录不足";
+        if (pulls < 20 || expected <= 0) return Lang.T("记录不足");
         return (gold / expected) switch
         {
-            >= 1.45 => "欧皇降世",
-            >= 1.15 => "鸿运当头",
-            >= 0.85 => "好运在线",
-            >= 0.60 => "差一点运气",
-            _ => "厚积薄发"
+            >= 1.45 => Lang.T("欧皇降世"),
+            >= 1.15 => Lang.T("鸿运当头"),
+            >= 0.85 => Lang.T("好运在线"),
+            >= 0.60 => Lang.T("差一点运气"),
+            _ => Lang.T("厚积薄发")
         };
     }
 
@@ -195,11 +211,11 @@ internal sealed class History
     {
         if (rows is null || (requireRecords && rows.Length == 0) || rows.Any(draw =>
             draw is null || string.IsNullOrWhiteSpace(draw.Name) || draw.Star is not (null or 3 or 4 or 5)))
-            throw new InvalidDataException($"{pool}的采集记录为空或格式无效。");
+            throw new InvalidDataException(Lang.T("{0}的采集记录为空或格式无效。", pool));
     }
 
     private static T ReadJson<T>(string path) => JsonSerializer.Deserialize<T>(File.ReadAllText(path), JsonOptions)
-        ?? throw new InvalidDataException($"无法读取 {Path.GetFileName(path)}。");
+        ?? throw new InvalidDataException(Lang.T("无法读取 {0}。", Path.GetFileName(path)));
 
     private PoolView MakePool(string name, PoolRule rule, Draw[] draws)
     {
@@ -227,7 +243,7 @@ internal sealed class History
     private ChartRow MakeRow(string? name, int pulls, int scale)
     {
         ImageSource? portrait = name is null ? null : Portrait(name);
-        string label = name is null ? $"已垫 {pulls} 抽" : $"{name} · {pulls} 抽";
+        string label = name is null ? Lang.T("已垫 {0} 抽", pulls) : Lang.T("{0} · {1} 抽", Lang.Item(name), pulls);
         Brush color = pulls <= 30 ? ShortRound : pulls <= 60 ? MidRound : LongRound;
         return new ChartRow(label, portrait is null ? name?[..1] ?? "?" : "", portrait, (double)pulls / scale, color);
     }

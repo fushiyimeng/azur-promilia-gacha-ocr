@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
+    <Version>1.3.0</Version>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PortableRuntime)' == 'true'">
     <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>
@@ -14,7 +15,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="bundled/data/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="models/official_models/*/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="resources/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="collector/**/*.py;collector/data/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="collector/**/*.py;collector/data/*.json;collector/data/templates/*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

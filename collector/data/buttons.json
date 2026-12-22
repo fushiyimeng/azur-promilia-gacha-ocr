@@ -1,0 +1,62 @@
+{
+  "details": {
+    "zh-CN": [
+      "观测详情"
+    ],
+    "zh-TW": [
+      "觀測詳情"
+    ],
+    "ja": [
+      "観測詳細",
+      "観測の詳細",
+      "観測情報",
+      "ガチャ詳細"
+    ],
+    "ko": [
+      "관측 상세",
+      "관측 상세 정보",
+      "관측 상세정보",
+      "관측 세부 정보",
+      "관측 정보"
+    ],
+    "en": [
+      "Observation Details",
+      "Observe Details",
+      "Banner Details",
+      "Summon Details",
+      "Warp Details",
+      "Details"
+    ]
+  },
+  "history": {
+    "zh-CN": [
+      "历史记录"
+    ],
+    "zh-TW": [
+      "歷史記錄",
+      "歷史紀錄"
+    ],
+    "ja": [
+      "観測履歴",
+      "履歴",
+      "ガチャ履歴",
+      "履歴記録"
+    ],
+    "ko": [
+      "관측 기록",
+      "관측 내역",
+      "기록",
+      "뽑기 기록",
+      "뽑기 내역",
+      "히스토리"
+    ],
+    "en": [
+      "History",
+      "Observation History",
+      "Pull History",
+      "Summon History",
+      "Records",
+      "History Records"
+    ]
+  }
+}

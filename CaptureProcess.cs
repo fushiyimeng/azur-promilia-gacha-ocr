@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Win32;
 
 namespace GachaDesktop;
@@ -24,7 +25,7 @@ internal static class CaptureProcess
             catch (Win32Exception) when (selected is null) { }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
         }
-        throw new InvalidOperationException("找不到兼容的 Python。请点「选择 Python」，指定已安装 mss、NumPy、OpenCV、PaddlePaddle 和 PaddleOCR 的环境。");
+        throw new InvalidOperationException(Lang.T("找不到兼容的 Python。请点「选择 Python」，指定已安装 mss、NumPy、OpenCV、PaddlePaddle 和 PaddleOCR 的环境。"));
     }
 
     public static Task<int> Collect(PythonCommand python, string collector, string runDirectory, Action<string> output, CancellationToken cancellation)
@@ -60,6 +61,18 @@ internal static class CaptureProcess
         Action<string>? output, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
+        using var process = new Process { StartInfo = StartInfo(python, workingDirectory, arguments) };
+        process.Start();
+        using var stop = cancellation.Register(() => Stop(process));
+        Task stdout = ReadLines(process.StandardOutput, output);
+        Task stderr = ReadLines(process.StandardError, output);
+        await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr);
+        cancellation.ThrowIfCancellationRequested();
+        return process.ExitCode;
+    }
+
+    internal static ProcessStartInfo StartInfo(PythonCommand python, string workingDirectory, IEnumerable<string> arguments)
+    {
         var start = new ProcessStartInfo(python.Executable)
         {
             WorkingDirectory = workingDirectory, UseShellExecute = false, CreateNoWindow = true,
@@ -68,29 +81,91 @@ internal static class CaptureProcess
         };
         start.Environment["PYTHONIOENCODING"] = "utf-8";
         start.Environment["NO_COLOR"] = "1";
+        start.Environment["AZUR_GAME_LANGUAGE"] = Lang.Game;
         if (python.Selector is not null) start.ArgumentList.Add(python.Selector);
         foreach (string value in arguments) start.ArgumentList.Add(value);
-        using var process = new Process { StartInfo = start };
-        process.Start();
-        using var stop = cancellation.Register(() =>
+        return start;
+    }
+
+    internal static void Stop(Process process)
+    {
+        try
         {
-            try
-            {
-                if (!process.HasExited) process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException) { }
-            catch (Win32Exception) { }
-        });
-        Task stdout = ReadLines(process.StandardOutput, output);
-        Task stderr = ReadLines(process.StandardError, output);
-        await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr);
-        cancellation.ThrowIfCancellationRequested();
-        return process.ExitCode;
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException) { }
+        catch (Win32Exception) { }
     }
 
     private static async Task ReadLines(StreamReader reader, Action<string>? output)
     {
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
             output?.Invoke(line);
+    }
+}
+
+internal sealed class OcrCaptureSession : IDisposable
+{
+    private const string Finished = "AZUR_CAPTURE_FINISHED ";
+    private readonly Process process;
+
+    public OcrCaptureSession(PythonCommand python, string collector, string firstRunDirectory, Action<string> output)
+    {
+        Python = python;
+        var start = CaptureProcess.StartInfo(python, collector,
+            ["-B", "-u", Path.Combine(collector, "collect.py"), firstRunDirectory, "--keep-ocr"]);
+        start.RedirectStandardInput = true;
+        start.StandardInputEncoding = new UTF8Encoding(false);
+        process = new Process { StartInfo = start };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) output(e.Data); };
+        try
+        {
+            process.Start();
+            process.BeginErrorReadLine();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public PythonCommand Python { get; }
+    public bool IsRunning => !process.HasExited;
+
+    public async Task<int> Collect(string runDirectory, Action<string> output, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        using var stop = cancellation.Register(() =>
+        {
+            try { File.WriteAllBytes(Path.Combine(runDirectory, "cancel.request"), []); }
+            catch (IOException) { Stop(); }
+            catch (UnauthorizedAccessException) { Stop(); }
+        });
+        try
+        {
+            await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(runDirectory)).ConfigureAwait(false);
+            await process.StandardInput.FlushAsync().ConfigureAwait(false);
+            while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                if (line.StartsWith(Finished, StringComparison.Ordinal) && int.TryParse(line.AsSpan(Finished.Length), out int code))
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    return code;
+                }
+                output(line);
+            }
+        }
+        catch (IOException) when (cancellation.IsCancellationRequested) { cancellation.ThrowIfCancellationRequested(); }
+        cancellation.ThrowIfCancellationRequested();
+        throw new IOException(Lang.T("常驻 OCR 进程已退出，下次采集时会重新加载。"));
+    }
+
+    public void Stop() => CaptureProcess.Stop(process);
+
+    public void Dispose()
+    {
+        Stop();
+        process.Dispose();
     }
 }

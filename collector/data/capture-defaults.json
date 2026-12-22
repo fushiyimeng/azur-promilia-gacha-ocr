@@ -1,4 +1,6 @@
 {
+  "keepOcrLoaded": true,
+  "preloadOcrOnStartup": true,
   "delays": {
     "afterF3": 2,
     "afterObservation": 1.0,
