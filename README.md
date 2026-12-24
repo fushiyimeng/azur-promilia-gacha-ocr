@@ -31,11 +31,13 @@ dotnet publish .\GachaDesktop.csproj -c Release
 
 韩文主名称按 ID 核对自 Azur Vibe 的[角色图鉴](https://azur.vibeattic.com/heroes)和[灵子图鉴](https://azur.vibeattic.com/souls)。洛卿使用 [AP.DB 双语条目](https://azurpromilia.kr/character/%EB%82%99%EA%B2%BD)的 `낙경`。部分社区写法和带角色前缀的灵子名作为别名，来自 AP.DB 的[角色](https://azurpromilia.kr/character)和[装备](https://azurpromilia.kr/equip)列表。星临者的男女写法都映射到已有的星临者条目。
 
-新增译名时填写对应语言字段，其他已核实写法可添加到 `aliases`。未收录的韩文名称保留原文和能识别的星级。按钮文字候选在 `collector/data/buttons.json`。修改后重启软件。
+新增译名时填写对应语言字段，其他已核实写法可添加到 `aliases`。未收录的韩文名称保留原文和能识别的星级。用于自动选择 OCR 模型的历史页标题候选在 `collector/data/buttons.json`。修改后重启软件。
 
 ## 本地文件
 
 采集支持全屏和窗口化。首次使用时勾选要采集的卡池，选项会自动保存。点击「一键采集」后切到游戏按 F3。采集过程中按 F3 暂停或继续，按 F4 停止本轮。程序用历史页上的两个图标定位，请保持历史记录界面可见，采集时保持游戏窗口的位置和大小。
+
+采集入口也根据图标定位。程序从观测主页的兑换图标换算详情按钮，再通过概率说明图标和右上角关闭图标找到历史记录标签。历史页加载后，从原有双锚点定位卡池，翻页直接点击右下图标中心。
 
 识别到 `0/0` 的空池会跳过。页码或名称截图识别失败的池也会单独跳过，日志会给出原因。本次仅更新成功采集的卡池，已有的其他卡池记录继续保留。
 

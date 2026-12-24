@@ -25,7 +25,7 @@ import numpy as np
 
 from game_window import bounds, enable_dpi_awareness, foreground, is_game_window, set_cursor, to_pixels
 from ocr_check import ocr_page_count, prewarm_record_workers, read_uid, start_warmup
-from visual_navigation import HistoryLayout, SearchFrame
+from visual_navigation import HistoryDialog, HistoryLayout, SearchFrame, find_observation_details
 
 # 路径与采集配置
 FROZEN = getattr(sys, "frozen", False)
@@ -90,6 +90,7 @@ class CaptureControls:
         self.done = Event()
         self.paused = Event()
         self.stopped = Event()
+        self.capturing = Event()
         self.revision = 0
         self.worker = Thread(target=self.watch, daemon=True, name="capture-keys")
 
@@ -105,7 +106,10 @@ class CaptureControls:
                     log.info("F4 已请求停止采集")
                     return
                 if f3 and not f3_down:
-                    if self.paused.is_set():
+                    if not self.capturing.is_set():
+                        self.revision += 1
+                        log.info("入口定位期间再次按 F3，重新判断游戏页面")
+                    elif self.paused.is_set():
                         self.paused.clear()
                         log.info("F3 已继续采集")
                     else:
@@ -180,19 +184,24 @@ def active_game_bounds():
     return _game_bounds
 
 
-def click_at(x, y):
+def click_at(x, y, *, navigation_revision=None):
     active_game_bounds()
     validate_visible(x, y, x + 1, y + 1)
     while True:
         revision = _controls.revision if _controls else 0
+        if navigation_revision is not None and revision != navigation_revision:
+            return False
         if not set_cursor(x, y):
             raise RuntimeError("无法将鼠标移到游戏窗口内")
         pause(0.02)
         active_game_bounds()
+        if navigation_revision is not None and _controls and user32.GetAsyncKeyState(VK_F3) & 0x8000:
+            return False
         if not _controls or revision == _controls.revision:
             break
     user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
     user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+    return True
 
 
 # 截图
@@ -224,88 +233,90 @@ def grab_region(left, top, right, bottom):
     return cv2.cvtColor(raw, cv2.COLOR_BGRA2BGR)
 
 
-def wait_for_image(*markers, timeout=6):
+def navigation_target(frame, *, quick):
+    dialog = HistoryDialog.find(frame, quick=quick)
+    if dialog is not None:
+        tab = dialog.selected_tab(frame)
+        if tab == "history":
+            layout = HistoryLayout.find(frame, quick=quick, emblem=dialog.emblem)
+            if layout is not None:
+                return "layout", layout, (*layout.origin, *layout.end)
+        if tab == "details":
+            return "history", dialog.history_button(), (*dialog.emblem.center, *dialog.close.center)
+        # The modal covers the home button, including while its tabs animate.
+        return None
+    details = find_observation_details(frame, quick=quick)
+    if details is not None:
+        return "details", details, details
+    return None
+
+
+def open_history(timeout=20):
+    """Navigate from any observed game page, including after it changes."""
+    log.info("正在判断游戏页面，F4 可停止。")
     started = time.monotonic()
     deadline = started + timeout
+    next_expanded_search = started + .25
     candidate = None
     stable_since = None
-    tracking_layout = False
-    last_text = float("-inf")
+    last_click = None
+    last_progress = started
+    waiting_logged = False
     while time.monotonic() < deadline:
+        check_cancelled()
+        revision = _controls.revision if _controls else 0
+        if _controls and user32.GetAsyncKeyState(VK_F3) & 0x8000:
+            candidate = None
+            pause(.08)
+            continue
         left, top, _, _ = _visible_bounds
         frame = SearchFrame(grab_region(*_visible_bounds), (left, top), _game_bounds[2])
-        for quick in (True, False):
-            if (not quick and not tracking_layout and time.monotonic() - last_text >= .5
-                    and any(m != "layout" for m in markers)):
-                from localized_buttons import find_button
-                first_text = last_text < 0
-                hit = find_button(frame, markers, check_cancelled)
-                if hit:
-                    log.info("OCR button: %s %s", *hit)
-                    return hit
-                last_text = time.monotonic()
-                if first_text:
-                    deadline = max(deadline, last_text + 2)
-            if not quick and time.monotonic() - started < .25:
-                break
-            for marker in markers:
-                check_cancelled()
-                if tracking_layout and marker != "layout":
-                    continue
-                if marker == "layout":
-                    found = HistoryLayout.find(frame, quick=quick)
-                elif not quick and time.monotonic() >= deadline:
-                    return None, None
-                else:
-                    found = frame.find(marker, quick=quick)
-                if found is not None:
-                    if marker == "layout":
-                        tracking_layout = True
-                        now = time.monotonic()
-                        # Compare with the first frame of this stable interval so
-                        # a slowly moving dialog cannot drift into the cache.
-                        if candidate is None or max(
-                            abs(a-b) for a, b in zip(candidate.origin + candidate.end,
-                                                    found.origin + found.end)
-                        ) > 2:
-                            candidate = found
-                            stable_since = now
-                            log.info("等待历史页稳定：定位1 %s，定位2 %s", found.origin, found.end)
-                        if now - stable_since < .16:
-                            break
-                        log.info("历史页稳定，锁定定位1 %s，翻页中心 %s", found.origin, found.end)
-                    log.info("找到 %s，%s搜索耗时 %.0f ms", marker,
-                             "局部" if quick else "扩展", (time.monotonic()-started)*1000)
-                    return marker, found
-            else:
-                if not quick:
-                    candidate = None
-                continue
+        found = navigation_target(frame, quick=True)
+        if found is None and time.monotonic() >= next_expanded_search:
+            found = navigation_target(frame, quick=False)
+            next_expanded_search = time.monotonic() + .5
+        check_cancelled()
+        if _controls and (_controls.revision != revision or user32.GetAsyncKeyState(VK_F3) & 0x8000):
+            candidate = None
+            continue
+        now = time.monotonic()
+        if now >= deadline:
             break
+        if found is None:
+            candidate = None
+        else:
+            marker, result, positions = found
+            page = (marker, revision)
+            if (candidate is None or candidate[0] != page
+                    or any(abs(a - b) > 2 for a, b in zip(candidate[1], positions))):
+                candidate = (page, positions)
+                stable_since = now
+            if now - stable_since >= .16:
+                if marker == "layout":
+                    if _controls:
+                        _controls.capturing.set()
+                    log.info("历史页稳定，锁定定位1 %s，翻页中心 %s", result.origin, result.end)
+                    return result
+                # Do not click the same page again while waiting for it to
+                # change. A new F3 press makes the old click obsolete.
+                if page != last_click and click_at(*result, navigation_revision=revision):
+                    last_click = page
+                    last_progress = time.monotonic()
+                    waiting_logged = False
+                    candidate = None
+                    if marker == "details":
+                        log.info("定位点1加偏移，点击「观测详情」：%s", result)
+                        delay = _settings["delays"]["afterObservation"]
+                    else:
+                        log.info("定位1与定位点2，点击「历史记录」：%s", result)
+                        delay = _settings["delays"]["afterHistory"]
+                    pause(delay)
+                    continue
+        if not waiting_logged and now - last_progress >= 2.5:
+            log.info("等待可采集页面，请在游戏中打开观测或历史记录。")
+            waiting_logged = True
         pause(0.08)
-    return None, None
-
-
-def open_history():
-    marker, found = wait_for_image("layout", "history", "details")
-    if marker == "layout":
-        return found
-    if marker == "details":
-        log.info("看图定位「观测详情」：%s", found)
-        click_at(*found)
-        pause(_settings["delays"]["afterObservation"])
-        marker, found = wait_for_image("layout", "history")
-        if marker == "layout":
-            return found
-    if marker != "history":
-        raise RuntimeError("找不到「观测详情」或「历史记录」，请直接打开历史记录页后按 F3")
-    log.info("看图定位「历史记录」：%s", found)
-    click_at(*found)
-    pause(_settings["delays"]["afterHistory"])
-    _, layout = wait_for_image("layout")
-    if layout is None:
-        raise RuntimeError("未找到左上或右下定位图，请确认历史记录页完整可见")
-    return layout
+    raise RuntimeError("等待采集页面超时，请在游戏中打开观测或历史记录，再开始采集。")
 
 
 def save_shot(img, folder, tag):
@@ -478,8 +489,7 @@ def run_macro(*, keep_ocr=False):
     # 游戏需要用户手动按 F3。
     print()
     print("=" * 60)
-    print("  请在游戏里按 F3 刷新历史记录页")
-    print("  检测到 F3 后自动继续（后续全自动）")
+    print("  请在游戏里按 F3，程序将判断当前页面")
     print("=" * 60)
     start_warmup()
 
@@ -489,7 +499,6 @@ def run_macro(*, keep_ocr=False):
         return None
     _controls = CaptureControls(_game_hwnd)
     _controls.worker.start()
-    log.info("采集快捷键：F3 暂停或继续，F4 停止")
     _game_bounds = bounds(_game_hwnd)
     left, top, width, height = _game_bounds
     with mss.mss() as sct:
@@ -503,11 +512,11 @@ def run_macro(*, keep_ocr=False):
             raise RuntimeError("游戏窗口当前不在可见屏幕内")
     log.info("游戏客户区: %dx%d，屏幕坐标 (%d, %d)", width, height, left, top)
     pause(_settings["delays"]["afterF3"])
-    log.info("开始自动流程")
     from ocr_check import use_korean_records
     from localized_buttons import detect_history_language
     use_korean_records(False)
     layout = open_history()
+    log.info("开始自动流程，采集快捷键：F3 暂停或继续，F4 停止")
     (Path(BASE_DIR) / "navigation.json").write_text(json.dumps({
         "origin": layout.origin, "endAnchor": layout.end,
         "scaleX": layout.scale_x, "scaleY": layout.scale_y,

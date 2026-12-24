@@ -409,6 +409,10 @@ public partial class MainWindow : Window
         }
         else if (line.Contains("F3 已暂停采集", StringComparison.Ordinal))
             CaptureStatus.Text = Lang.T("采集已暂停。在游戏中按 F3 继续，F4 停止。");
+        else if (line.Contains("正在判断游戏页面", StringComparison.Ordinal))
+            CaptureStatus.Text = Lang.T("正在判断游戏页面，F4 可停止。");
+        else if (line.Contains("等待可采集页面", StringComparison.Ordinal))
+            CaptureStatus.Text = Lang.T("等待可采集页面，请在游戏中打开观测或历史记录。");
         else if (line.Contains("开始自动流程", StringComparison.Ordinal) || line.Contains("F3 已继续采集", StringComparison.Ordinal)
                  || line.Contains("采集快捷键", StringComparison.Ordinal))
             CaptureStatus.Text = Lang.T("正在采集，F3 暂停，F4 停止。");

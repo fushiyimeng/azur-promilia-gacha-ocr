@@ -1147,12 +1147,12 @@
     "ko": "닫기",
     "en": "Close"
   },
-  "在游戏中打开观测界面，等待提示后按 F3 开始。采集时按 F3 暂停或继续，按 F4 停止本轮。请保持游戏在前台，暂停时不要切换页面或移动窗口。": {
+  "在游戏里按 F3，程序会判断当前页面。可从观测主页、概率说明或历史记录开始。采集时按 F3 暂停或继续，按 F4 停止。请保持游戏在前台，暂停时不要切换页面或移动窗口。": {
     "id": "L164",
-    "zh-TW": "在游戲中打開觀測界面，等待提示后按 F3 開始。采集時按 F3 暫停或繼續，按 F4 停止本輪。請保持游戲在前臺，暫停時不要切換頁面或移動窗口。",
-    "ja": "ゲームで観測か履歴を開き、案内後にF3で開始。F3で一時停止・再開、F4で停止。画面や位置を変えないでください。",
-    "ko": "게임에서 관측 또는 기록을 열고 안내 후 F3으로 시작하세요. F3 일시 정지 및 재개, F4 중지. 창과 화면을 유지하세요.",
-    "en": "Open the banner or history screen. Press F3 when prompted. F3 pauses or resumes, F4 stops. Keep the game in front and the window in place."
+    "zh-TW": "在遊戲中按 F3，程式會判斷目前畫面。可從觀測首頁、機率說明或歷史紀錄開始。擷取時按 F3 暫停或繼續，按 F4 停止。請讓遊戲保持在前景，暫停時請勿切換頁面或移動視窗。",
+    "ja": "ゲームでF3を押すと、観測、提供割合、履歴のどの画面かを判定します。取得中はF3で一時停止・再開、F4で停止できます。ゲームを前面に保ち、一時停止中は画面やウィンドウの位置を変えないでください。",
+    "ko": "게임에서 F3을 누르면 관측, 확률 안내, 기록 중 현재 열린 화면을 확인합니다. 수집 중에는 F3으로 일시 정지·재개하고 F4로 중지할 수 있습니다. 게임을 맨 앞에 두고 일시 정지 중에는 화면을 바꾸거나 창을 옮기지 마세요.",
+    "en": "Press F3 in the game to detect the current screen. Start from the banner, rate details, or history. During capture, F3 pauses or resumes and F4 stops. Keep the game in front and leave the screen and window in place while paused."
   },
   "JSON 记录|*.json": {
     "id": "L165",
@@ -1461,5 +1461,19 @@
     "ja": "見つからない場合は履歴を開いてF3を押してください。",
     "ko": "버튼을 찾지 못하면 기록 화면을 열고 F3을 누르세요.",
     "en": "If a button is not found, open the history screen and press F3."
+  },
+  "正在判断游戏页面，F4 可停止。": {
+    "id": "L209",
+    "zh-TW": "正在判斷遊戲畫面，按 F4 可停止。",
+    "ja": "ゲーム画面を確認中です。F4で中止できます。",
+    "ko": "게임 화면을 확인하는 중입니다. F4로 중지할 수 있습니다.",
+    "en": "Checking the game screen. Press F4 to stop."
+  },
+  "等待可采集页面，请在游戏中打开观测或历史记录。": {
+    "id": "L210",
+    "zh-TW": "正在等待可擷取的畫面，請在遊戲中開啟觀測或歷史紀錄。",
+    "ja": "ゲームで観測画面か履歴を開いてください。",
+    "ko": "게임에서 관측 또는 기록 화면을 열어 주세요.",
+    "en": "Waiting for the game. Open the banner or history in the game."
   }
 }

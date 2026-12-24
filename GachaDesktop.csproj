@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
-    <Version>1.3.0</Version>
+    <Version>1.3.2</Version>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PortableRuntime)' == 'true'">
     <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>

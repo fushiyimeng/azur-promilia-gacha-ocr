@@ -1,4 +1,4 @@
-"""OCR fallback for localized buttons. Anchors remain independent of text."""
+"""Detect the history text language to select a recognition model."""
 import json
 from pathlib import Path
 import re
@@ -24,34 +24,6 @@ def read_labels(engine, image, origin, scale):
                 continue
             x1, y1, x2, y2 = map(float, box)
             yield key(text), (round(origin[0] + (x1+x2)/(2*scale)), round(origin[1] + (y1+y2)/(2*scale)))
-
-
-def find_button(frame, markers, check):
-    # Only search the two expected button areas. Never click fuzzy text matches.
-    h, w = frame.gray.shape
-    regions = {"history": (.31, .10, .82, .52), "details": (0, .60, .49, 1)}
-    for korean in ([False, True] if GAME_LANGUAGE == "auto" else [GAME_LANGUAGE == "ko"]):
-        check()
-        engine = korean_ocr() if korean else get_ocr(check)
-        for marker in markers:
-            if marker not in regions:
-                continue
-            check()
-            l,t,r,b = regions[marker]
-            x,y = int(l*w),int(t*h)
-            crop = frame.gray[y:int(b*h), x:int(r*w)]
-            image = cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR)
-            origin = (frame.origin[0]+x, frame.origin[1]+y)
-            allowed = {key(s) for lang, strings in LABELS[marker].items()
-                       if (lang == GAME_LANGUAGE or GAME_LANGUAGE == "auto") and (lang == "ko") == korean
-                       for s in strings}
-            hits = [center for label,center in read_labels(engine, image, origin, max(1, 1920/w))
-                    if label in allowed]
-            if len(hits) == 1:
-                if korean:
-                    use_korean_records(True)
-                return marker, hits[0]
-    return None
 
 
 def detect_history_language(layout, grab, check):
