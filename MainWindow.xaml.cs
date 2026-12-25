@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.IO;
+using System.Text.Json;
 using System.Media;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace GachaDesktop;
@@ -23,6 +25,12 @@ public partial class MainWindow : Window
     private string? selectedPython;
     private CancellationTokenSource? cancellation;
     private OcrCaptureSession? ocrSession;
+    private NetworkCapture? networkCapture;
+    private DispatcherTimer? networkProgressTimer;
+    private bool networkProgressBusy;
+    private bool networkSaved;
+    private bool networkAutoComplete;
+    private static readonly (int Id, string Name)[] GachaOrder = [(1, "弦定观测"), (2, "羁点观测"), (8, "新手观测"), (9, "角色常驻"), (10, "灵子常驻")];
     private CancellationTokenSource? warmupStop;
     private Task? warmupTask;
     private bool closeWhenDone;
@@ -56,7 +64,14 @@ public partial class MainWindow : Window
             AppendLog(error.Message);
         }
         PythonLabel.Text = selectedPython ?? Lang.T("Python 环境将在开始时自动检测");
-        Loaded += (_, _) => StartOcrWarmup();
+        Loaded += (_, _) =>
+        {
+            StartOcrWarmup();
+            _ = StartNetworkCaptureAsync();
+            networkProgressTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            networkProgressTimer.Tick += async (_, _) => await RefreshNetworkProgressAsync();
+            networkProgressTimer.Start();
+        };
     }
 
     private void StartOcrWarmup()
@@ -86,6 +101,197 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             if (!token.IsCancellationRequested) AppendLog(Lang.T("OCR 预热启动失败，采集时将重试。{0}", error.Message));
+        }
+    }
+
+    private bool networkAttempting;
+    private int[] gamePidsAtStartup = [];
+    private bool gamePidsCaptured;
+
+    private async Task<bool> TryCaptureFromNetworkAsync(int waitSeconds)
+    {
+        if (networkAttempting) return false;
+        networkAttempting = true;
+        while (networkProgressBusy) await Task.Delay(50);
+        try
+        {
+            if (networkCapture is null || !networkCapture.IsRunning)
+                await StartNetworkCaptureAsync();
+            if (networkCapture is null || !networkCapture.IsRunning)
+                return false;
+
+            int[] gamePids = NetworkCapture.GameProcessIds();
+            if (gamePids.Length == 0)
+            {
+                NetworkStatus.Text = Lang.T("网络获取已加载就绪，等待游戏启动…（请先打开游戏并登录）");
+                return false;
+            }
+            if (gamePidsAtStartup.Length > 0 && gamePids.Intersect(gamePidsAtStartup).Any())
+            {
+                NetworkStatus.Text = Lang.T("检测到游戏已在运行：网络获取无法接管已建立的连接。请完全退出游戏（包括游戏启动器），再打开本软件并进入游戏；游戏加载完成后再点「从网络获取」，或改用「OCR采集」。");
+                AppendLog(NetworkStatus.Text);
+                return false;
+            }
+
+            NetworkStatus.Text = Lang.T("正在等待网络数据（请先打开游戏并登录）…");
+            DateTime deadline = DateTime.UtcNow.AddSeconds(waitSeconds);
+            while (true)
+            {
+                string hist = Path.Combine(networkCapture.NetDir, "history_ntf.jsonl");
+                if (File.Exists(hist) && new FileInfo(hist).Length > 0)
+                {
+                    string path = await networkCapture.ImportAsync();
+                    bool complete = false;
+                    using (var doc = JsonDocument.Parse(File.ReadAllText(path)))
+                    {
+                        complete = doc.RootElement.TryGetProperty("complete", out var comp)
+                                   && comp.ValueKind == JsonValueKind.True;
+                        if (!complete)
+                        {
+                            string? progress = NetworkProgressText(doc.RootElement);
+                            if (progress is not null) NetworkStatus.Text = progress;
+                        }
+                    }
+                    if (complete)
+                    {
+                        HistorySnapshot snapshot = CaptureSettings.Read<HistorySnapshot>(path);
+                        if (History.ValidUid(snapshot.Uid) && snapshot.Pools.Count > 0)
+                        {
+                            string uid = snapshot.Uid!;
+                            int total = snapshot.Pools.Values.Sum(rows => rows.Length);
+                            SaveToAccount(snapshot, uid, snapshot.Pools.Keys);
+                            networkSaved = true;
+                            networkAutoComplete = true;
+                            string done = Lang.T("网络获取完成：{0} 个卡池、{1} 条记录，已保存到 UID {2}。", snapshot.Pools.Count, total, uid);
+                            CaptureStatus.Text = done;
+                            NetworkStatus.Text = done;
+                            return true;
+                        }
+                    }
+                }
+                if (DateTime.UtcNow >= deadline) break;
+                await Task.Delay(600);
+            }
+            NetworkStatus.Text = Lang.T("仍未获取到网络数据。请等待游戏完全加载完成后再点击「从网络获取」；如果仍然失败，请提交问题，并改用「OCR采集」模式。");
+            AppendLog(NetworkStatus.Text);
+            return false;
+        }
+        catch (Exception error)
+        {
+            AppendLog(error.Message);
+            return false;
+        }
+        finally { networkAttempting = false; }
+    }
+
+    private async void GetFromNetwork(object sender, RoutedEventArgs e)
+    {
+        if (cancellation is not null || networkAttempting) return;
+        bool ok = await TryCaptureFromNetworkAsync(20);
+        if (!ok && cancellation is null) CaptureStatus.Text = NetworkStatus.Text;
+    }
+
+    private async void QuickCapture(object sender, RoutedEventArgs e)
+    {
+        if (cancellation is not null || networkAttempting) return;
+        Navigate(CapturePage, CaptureNav);
+        await TryCaptureFromNetworkAsync(20);
+        if (cancellation is null && !networkAttempting) CaptureStatus.Text = NetworkStatus.Text;
+    }
+
+    private async Task RefreshNetworkProgressAsync()
+    {
+        if (networkProgressBusy || networkAttempting || networkSaved || networkAutoComplete || cancellation is not null) return;
+        if (networkCapture is null || !networkCapture.IsRunning) return;
+        string hist = Path.Combine(networkCapture.NetDir, "history_ntf.jsonl");
+        if (!File.Exists(hist) || new FileInfo(hist).Length == 0) return;
+        networkProgressBusy = true;
+        try
+        {
+            string path = await networkCapture.ImportAsync(quiet: true);
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            bool complete = doc.RootElement.TryGetProperty("complete", out var comp) && comp.ValueKind == JsonValueKind.True;
+            if (complete)
+            {
+                networkAutoComplete = true;
+                int pools = doc.RootElement.GetProperty("pools").EnumerateObject().Count();
+                int total = doc.RootElement.GetProperty("counts").EnumerateObject().Sum(x => x.Value.GetInt32());
+                NetworkStatus.Text = Lang.T("网络获取已完成：{0} 个卡池、{1} 条记录。请点击「从网络获取」保存到账号。", pools, total);
+                return;
+            }
+            string? progress = NetworkProgressText(doc.RootElement);
+            if (progress is not null) NetworkStatus.Text = progress;
+        }
+        catch (Exception) { }
+        finally { networkProgressBusy = false; }
+    }
+
+    private string? NetworkProgressText(JsonElement root)
+    {
+        if (!root.TryGetProperty("counts", out var counts) || !root.TryGetProperty("expected", out var expected)) return null;
+        int totalGot = 0, totalExpected = 0;
+        foreach (var (id, name) in GachaOrder)
+        {
+            if (counts.TryGetProperty(name, out var gotElement)) totalGot += gotElement.GetInt32();
+            if (expected.TryGetProperty(id.ToString(), out var expectElement)) totalExpected += expectElement.GetInt32();
+        }
+        if (totalExpected <= 0) return null;
+        int currentId = 0;
+        if (root.TryGetProperty("current", out var cur) && cur.ValueKind == JsonValueKind.Number) currentId = cur.GetInt32();
+        string currentName = ""; int currentGot = 0, currentExpected = 0;
+        foreach (var (id, name) in GachaOrder)
+        {
+            if (id != currentId) continue;
+            currentName = name;
+            if (counts.TryGetProperty(name, out var cg)) currentGot = cg.GetInt32();
+            if (expected.TryGetProperty(id.ToString(), out var ce)) currentExpected = ce.GetInt32();
+            break;
+        }
+        if (currentName == "")
+        {
+            foreach (var (id, name) in GachaOrder)
+            {
+                int got = counts.TryGetProperty(name, out var cg) ? cg.GetInt32() : 0;
+                int exp = expected.TryGetProperty(id.ToString(), out var ce) ? ce.GetInt32() : 0;
+                if (got < exp) { currentName = name; currentGot = got; currentExpected = exp; break; }
+            }
+        }
+        if (currentName == "") return null;
+        int percent = (int)Math.Round(100.0 * totalGot / totalExpected);
+        return Lang.T("正在获取，进度：{0} - {1}/{2}，总进度 {3}%", currentName, currentGot, currentExpected, percent);
+    }
+
+    private async Task StartNetworkCaptureAsync()
+    {
+        if (networkCapture is { IsRunning: true }) return;
+        if (!gamePidsCaptured) { gamePidsAtStartup = NetworkCapture.GameProcessIds(); gamePidsCaptured = true; }
+        try
+        {
+            if (networkCapture is null)
+            {
+                networkCapture = new NetworkCapture(stateDirectory, Path.Combine(appDirectory, "collector"),
+                    line => Dispatcher.BeginInvoke(() => AppendLog(line)));
+                networkCapture.ResetState();
+            }
+            await networkCapture.EnsureStartedAsync(selectedPython);
+            if (networkCapture.IsRunning)
+            {
+                if (gamePidsAtStartup.Length > 0 && NetworkCapture.IsGameRunning())
+                {
+                    string warning = Lang.T("检测到游戏已在运行：网络获取无法接管已建立的连接。请完全退出游戏（包括游戏启动器），再打开本软件并进入游戏；游戏加载完成后再点「从网络获取」，或改用「OCR采集」。");
+                    NetworkStatus.Text = warning;
+                    AppendLog(warning);
+                    SystemSounds.Exclamation.Play();
+                }
+                else NetworkStatus.Text = Lang.T("网络获取已加载就绪，等待游戏启动…（请先打开游戏并登录）");
+            }
+            else
+                NetworkStatus.Text = Lang.T("网络获取启动失败：{0}", "process exited");
+        }
+        catch (Exception error)
+        {
+            NetworkStatus.Text = Lang.T("网络获取启动失败：{0}", error.Message);
+            AppendLog(Lang.T("网络获取启动失败：{0}", error.Message));
         }
     }
 
@@ -432,7 +638,7 @@ public partial class MainWindow : Window
     {
         StartButton.IsEnabled = !running;
         QuickStart.IsEnabled = !running;
-        PythonButton.IsEnabled = !running;
+        NetworkButton.IsEnabled = !running;
         SettingsButton.IsEnabled = !running;
         PoolChecks.IsEnabled = !running;
         SelectAllPoolsButton.IsEnabled = !running;
@@ -454,6 +660,8 @@ public partial class MainWindow : Window
 
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
+        networkProgressTimer?.Stop();
+        networkCapture?.Stop();
         if (cancellation is null)
         {
             ReleaseOcrSession();

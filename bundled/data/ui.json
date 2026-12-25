@@ -1147,13 +1147,6 @@
     "ko": "닫기",
     "en": "Close"
   },
-  "在游戏里按 F3，程序会判断当前页面。可从观测主页、概率说明或历史记录开始。采集时按 F3 暂停或继续，按 F4 停止。请保持游戏在前台，暂停时不要切换页面或移动窗口。": {
-    "id": "L164",
-    "zh-TW": "在遊戲中按 F3，程式會判斷目前畫面。可從觀測首頁、機率說明或歷史紀錄開始。擷取時按 F3 暫停或繼續，按 F4 停止。請讓遊戲保持在前景，暫停時請勿切換頁面或移動視窗。",
-    "ja": "ゲームでF3を押すと、観測、提供割合、履歴のどの画面かを判定します。取得中はF3で一時停止・再開、F4で停止できます。ゲームを前面に保ち、一時停止中は画面やウィンドウの位置を変えないでください。",
-    "ko": "게임에서 F3을 누르면 관측, 확률 안내, 기록 중 현재 열린 화면을 확인합니다. 수집 중에는 F3으로 일시 정지·재개하고 F4로 중지할 수 있습니다. 게임을 맨 앞에 두고 일시 정지 중에는 화면을 바꾸거나 창을 옮기지 마세요.",
-    "en": "Press F3 in the game to detect the current screen. Start from the banner, rate details, or history. During capture, F3 pauses or resumes and F4 stops. Keep the game in front and leave the screen and window in place while paused."
-  },
   "JSON 记录|*.json": {
     "id": "L165",
     "zh-TW": "JSON 紀錄|*.json",
@@ -1475,5 +1468,138 @@
     "ja": "ゲームで観測画面か履歴を開いてください。",
     "ko": "게임에서 관측 또는 기록 화면을 열어 주세요.",
     "en": "Waiting for the game. Open the banner or history in the game."
+  },
+  "从网络获取": {
+    "id": "L211",
+    "zh-TW": "從網路取得",
+    "ja": "ネットワークから取得",
+    "ko": "네트워크에서 가져오기",
+    "en": "Get from network"
+  },
+  "先打开本软件，再打开游戏并登录：登录后约 10 秒自动从网络获取，无需打开历史记录或翻页。": {
+    "id": "L212",
+    "zh-TW": "先開啟本程式，再開啟遊戲並登入：登入後約 10 秒自動從網路取得，無需開啟歷史紀錄或翻頁。",
+    "ja": "本ソフトを先に起動してからゲームを起動し、ログインしてください。ログイン約 10 秒後にネットワークから自動取得します（履歴画面やページ送りは不要）。",
+    "ko": "이 프로그램을 먼저 실행한 뒤 게임을 실행해 로그인하세요. 로그인 약 10초 후 네트워크에서 자동으로 가져옵니다 (기록 화면이나 페이지 넘김 불필요).",
+    "en": "Open this app first, then start the game and log in. About 10 seconds after login, records are fetched from the network automatically (no history screen or paging needed)."
+  },
+  "网络获取已加载，请打开游戏并登录…": {
+    "id": "L213",
+    "zh-TW": "網路取得已載入，請開啟遊戲並登入…",
+    "ja": "ネットワーク取得を読み込みました。ゲームを起動してログインしてください…",
+    "ko": "네트워크 가져오기가 로드되었습니다. 게임을 켜고 로그인하세요…",
+    "en": "Network capture loaded. Open the game and log in…"
+  },
+  "正在等待网络数据（请先打开游戏并登录）…": {
+    "id": "L214",
+    "zh-TW": "正在等待網路資料（請先開啟遊戲並登入）…",
+    "ja": "ネットワークデータを待機中（ゲームを起動してログインしてください）…",
+    "ko": "네트워크 데이터를 기다리는 중입니다 (게임을 켜고 로그인하세요)…",
+    "en": "Waiting for network data (open the game and log in)…"
+  },
+  "网络获取完成：{0} 个卡池、{1} 条记录，已保存到 UID {2}。": {
+    "id": "L215",
+    "zh-TW": "網路取得完成：{0} 個卡池、{1} 條記錄，已儲存到 UID {2}。",
+    "ja": "ネットワーク取得完了：{0} 個のガチャ、{1} 件の記録、UID {2} に保存しました。",
+    "ko": "네트워크 가져오기 완료: {0}개 가챠, {1}개 기록, UID {2}에 저장했습니다.",
+    "en": "Network fetch complete: {0} pools, {1} records, saved to UID {2}."
+  },
+  "未找到网络数据：请先打开游戏并登录，等约 10 秒后重试。": {
+    "id": "L216",
+    "zh-TW": "找不到網路資料：請先開啟遊戲並登入，等約 10 秒後再試。",
+    "ja": "ネットワークデータが見つかりません。ゲームを起動してログインし、約10秒後に再試行してください。",
+    "ko": "네트워크 데이터를 찾을 수 없습니다. 게임을 켜고 로그인한 뒤 약 10초 후 다시 시도하세요.",
+    "en": "No network data found. Open the game, log in, then wait about 10 seconds and try again."
+  },
+  "网络获取启动失败：{0}": {
+    "id": "L217",
+    "zh-TW": "網路取得啟動失敗：{0}",
+    "ja": "ネットワーク取得の起動に失敗しました：{0}",
+    "ko": "네트워크 가져오기 시작 실패: {0}",
+    "en": "Failed to start network capture: {0}"
+  },
+  "从网络获取失败：{0}": {
+    "id": "L218",
+    "zh-TW": "從網路取得失敗：{0}",
+    "ja": "ネットワーク取得に失敗しました：{0}",
+    "ko": "네트워크 가져오기 실패: {0}",
+    "en": "Network fetch failed: {0}"
+  },
+  "找不到装有网络获取依赖的 Python（pydivert、cryptography、lz4、protobuf）。": {
+    "id": "L219",
+    "zh-TW": "找不到已安裝網路取得相依套件的 Python（pydivert、cryptography、lz4、protobuf）。",
+    "ja": "ネットワーク取得用の依存パッケージ（pydivert、cryptography、lz4、protobuf）が入った Python が見つかりません。",
+    "ko": "네트워크 가져오기 의존성(pydivert, cryptography, lz4, protobuf)이 설치된 Python을 찾을 수 없습니다.",
+    "en": "Could not find a Python with network capture dependencies (pydivert, cryptography, lz4, protobuf)."
+  },
+  "网络获取结果为空或缺少卡池。": {
+    "id": "L220",
+    "zh-TW": "網路取得結果為空或缺少卡池。",
+    "ja": "ネットワーク取得の結果が空か、一部のガチャがありません。",
+    "ko": "네트워크 가져오기 결과가 비어 있거나 일부 가챠가 없습니다.",
+    "en": "Network result is empty or missing pools."
+  },
+  "网络获取未加载": {
+    "id": "L221",
+    "zh-TW": "網路取得未載入",
+    "ja": "ネットワーク取得は読み込まれていません",
+    "ko": "네트워크 가져오기가 로드되지 않았습니다",
+    "en": "Network capture is not loaded"
+  },
+  "OCR采集": {
+    "id": "L222",
+    "zh-TW": "OCR 採集",
+    "ja": "OCR 取り込み",
+    "ko": "OCR 수집",
+    "en": "OCR capture"
+  },
+  "软件启动时会自动启动网络获取：请先打开本软件，再打开游戏并登录，登录约 10 秒后会自动从网络获取全部历史（无需按 F3、无需翻页）。如需改用截图识别，可在游戏里按 F3：程序会判断当前页面，可从观测主页、概率说明或历史记录开始；采集时按 F3 暂停或继续，按 F4 停止。请保持游戏在前台，暂停时不要切换页面或移动窗口。": {
+    "id": "L164",
+    "zh-TW": "軟體啟動時會自動啟動網路取得：請先開啟本軟體，再開啟遊戲並登入，登入約 10 秒後會自動從網路取得全部歷史（無需按 F3、無需翻頁）。如需改用截圖辨識，請在遊戲中按 F3：程式會判斷目前畫面，可從觀測首頁、機率說明或歷史紀錄開始；擷取時按 F3 暫停或繼續、按 F4 停止。請讓遊戲保持在前景，暫停時請勿切換頁面或移動視窗。",
+    "ja": "ソフト起動時にネットワーク取得が自動で開始されます。本ソフトを先に起動してからゲームを起動してログインしてください。ログイン約 10 秒後に履歴をすべて自動取得します（F3 やページ送りは不要）。スクリーンショット認識に切り替える場合は、ゲーム内で F3 を押します。現在の画面を判定し、観測ホーム、提供割合、履歴のどの画面からでも開始できます。取得中は F3 で一時停止・再開、F4 で停止できます。ゲームを前面に保ち、一時停止中は画面やウィンドウの位置を変えないでください。",
+    "ko": "소프트웨어를 시작하면 네트워크 가져오기가 자동으로 시작됩니다. 이 프로그램을 먼저 실행한 뒤 게임을 실행해 로그인하세요. 로그인 약 10초 후 전체 기록을 네트워크에서 자동으로 가져옵니다(F3이나 페이지 넘김 불필요). 스크린샷 인식으로 전환하려면 게임에서 F3을 누르세요. 현재 화면을 판단해 관측, 확률 안내, 기록 화면 어디서든 시작할 수 있습니다. 수집 중에는 F3으로 일시 정지·재개하고 F4로 중지할 수 있습니다. 게임을 맨 앞에 두고 일시 정지 중에는 화면을 바꾸거나 창을 옮기지 마세요.",
+    "en": "Network capture starts automatically when the app starts: open this app first, then start the game and log in. About 10 seconds after login, all history is fetched from the network automatically (no F3 or paging needed). To use screenshot recognition instead, press F3 in the game: the app will detect the current screen and can start from the banner, rate details, or history. During capture, F3 pauses or resumes and F4 stops. Keep the game in front and leave the screen and window in place while paused."
+  },
+  "检测到游戏已在运行：网络获取无法接管已建立的连接。请完全退出游戏（包括游戏启动器），再打开本软件并进入游戏；游戏加载完成后再点「从网络获取」，或改用「OCR采集」。": {
+    "id": "L223",
+    "zh-TW": "偵測到遊戲已在執行：網路取得無法接管已建立的連線。請完全退出遊戲（包括遊戲啟動器），再開啟本軟體並進入遊戲；遊戲載入完成後再點「從網路取得」，或改用「OCR 採集」。",
+    "ja": "ゲームがすでに実行中です。ネットワーク取得は既存の接続を引き継げません。ゲーム（ランチャーを含む）を完全に終了してから本ソフトを起動し、ゲームを再起動してください。読み込み完了後に「ネットワークから取得」を押すか、「OCR 取り込み」を使用してください。",
+    "ko": "게임이 이미 실행 중입니다. 네트워크 가져오기는 이미 성립된 연결을 이어받을 수 없습니다. 게임(런처 포함)을 완전히 종료한 뒤 본 소프트웨어를 실행하고 게임에 다시 들어가세요. 게임 로딩이 끝난 후 '네트워크에서 가져오기'를 누르거나 'OCR 수집'을 사용하세요.",
+    "en": "The game is already running: network capture cannot take over an existing connection. Fully exit the game (including its launcher), then start this app and enter the game again. After loading completes, click Get from network, or use OCR capture instead."
+  },
+  "未能从网络获取数据。请确认顺序：先打开本软件 → 完全退出游戏（包括游戏启动器）→ 再打开游戏并登录 → 等游戏加载完成后再点「从网络获取」；也可以使用「OCR采集」。": {
+    "id": "L224",
+    "zh-TW": "未能從網路取得資料。請確認順序：先開啟本軟體 → 完全退出遊戲（包括遊戲啟動器）→ 再開啟遊戲並登入 → 等遊戲載入完成後再點「從網路取得」；也可以使用「OCR 採集」。",
+    "ja": "ネットワークからデータを取得できませんでした。順序を確認してください：本ソフトを先に起動 → ゲーム（ランチャーを含む）を完全に終了 → ゲームを起動してログイン → 読み込み完了後に「ネットワークから取得」を押す。または「OCR 取り込み」を使用してください。",
+    "ko": "네트워크에서 데이터를 가져오지 못했습니다. 순서를 확인하세요: 본 소프트웨어를 먼저 실행 → 게임(런처 포함) 완전히 종료 → 게임을 다시 열고 로그인 → 로딩 완료 후 '네트워크에서 가져오기' 클릭. 또는 'OCR 수집'을 사용하세요.",
+    "en": "Could not fetch data from the network. Check the order: open this app first → fully exit the game (including its launcher) → start the game again and log in → wait for loading to finish, then click Get from network. You can also use OCR capture."
+  },
+  "网络获取已加载就绪，等待游戏启动…（请先打开游戏并登录）": {
+    "id": "L225",
+    "zh-TW": "網路取得已載入就緒，等待遊戲啟動…（請先開啟遊戲並登入）",
+    "ja": "ネットワーク取得の準備ができました。ゲームの起動を待っています…（ゲームを起動してログインしてください）",
+    "ko": "네트워크 가져오기 준비 완료. 게임 시작을 기다리는 중입니다… (게임을 켜고 로그인하세요)",
+    "en": "Network capture is loaded and ready. Waiting for the game to start… (please open the game and log in)"
+  },
+  "仍未获取到网络数据。请等待游戏完全加载完成后再点击「从网络获取」；如果仍然失败，请提交问题，并改用「OCR采集」模式。": {
+    "id": "L226",
+    "zh-TW": "仍未取得網路資料。請等待遊戲完全載入完成後再點「從網路取得」；若仍然失敗，請回報問題，並改用「OCR 採集」模式。",
+    "ja": "ネットワークデータを取得できませんでした。ゲームの読み込みが完全に終わってから「ネットワークから取得」を押してください。それでも失敗する場合は、問題を報告して「OCR 取り込み」に切り替えてください。",
+    "ko": "네트워크 데이터를 아직 가져오지 못했습니다. 게임이 완전히 로드된 후 '네트워크에서 가져오기'를 다시 클릭하세요. 그래도 실패하면 문제를 제출하고 'OCR 수집' 모드를 사용하세요.",
+    "en": "Still no network data. Wait until the game is fully loaded, then click Get from network again. If it still fails, please report the issue and switch to OCR capture."
+  },
+  "正在获取，进度：{0} - {1}/{2}，总进度 {3}%": {
+    "id": "L227",
+    "zh-TW": "正在取得，進度：{0} - {1}/{2}，總進度 {3}%",
+    "ja": "取得中、進捗：{0} - {1}/{2}、全体 {3}%",
+    "ko": "가져오는 중, 진행률: {0} - {1}/{2}, 전체 {3}%",
+    "en": "Fetching… progress: {0} - {1}/{2}, overall {3}%"
+  },
+  "网络获取已完成：{0} 个卡池、{1} 条记录。请点击「从网络获取」保存到账号。": {
+    "id": "L228",
+    "zh-TW": "網路取得已完成：{0} 個卡池、{1} 條記錄。請點擊「從網路取得」儲存到帳號。",
+    "ja": "ネットワーク取得が完了しました：{0} 個のガチャ、{1} 件の記録。「ネットワークから取得」を押してアカウントに保存してください。",
+    "ko": "네트워크 가져오기 완료: {0}개 가챠, {1}개 기록. '네트워크에서 가져오기'를 눌러 계정에 저장하세요.",
+    "en": "Network fetch complete: {0} pools, {1} records. Click Get from network to save to the account."
   }
 }

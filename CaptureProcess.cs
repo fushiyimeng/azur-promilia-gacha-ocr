@@ -33,6 +33,28 @@ internal static class CaptureProcess
 
     private const string DependencyProbe = "import importlib.util as u, sys; sys.exit(not all(u.find_spec(m) for m in ('mss','numpy','cv2','paddle','paddleocr')))";
 
+    public static async Task<PythonCommand> FindNetworkPython(string? selected, string collector, CancellationToken cancellation)
+    {
+        var candidates = new List<PythonCommand>();
+        if (!string.IsNullOrWhiteSpace(selected)) candidates.Add(new PythonCommand(selected));
+        candidates.AddRange(Candidates(null));
+        foreach (PythonCommand candidate in candidates.Distinct())
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            try
+            {
+                int code = await Run(candidate, collector, new[] { "-B", "-c", NetworkDependencyProbe }, null, timeout.Token);
+                if (code == 0) return candidate;
+            }
+            catch (Win32Exception) { }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
+        }
+        throw new InvalidOperationException(Lang.T("找不到装有网络获取依赖的 Python（pydivert、cryptography、lz4、protobuf）。"));
+    }
+
+    private const string NetworkDependencyProbe = "import importlib.util as u, sys; sys.exit(not all(u.find_spec(m) for m in ('pydivert','cryptography','lz4','google.protobuf')))";
+
     private static IEnumerable<PythonCommand> Candidates(string? selected)
     {
         if (!string.IsNullOrWhiteSpace(selected))
