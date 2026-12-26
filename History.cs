@@ -152,9 +152,16 @@ internal sealed class History
             if (root.TryGetProperty("uid", out var id) && id.ValueKind != JsonValueKind.Null)
             {
                 string? candidate = id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText();
-                if (!ValidUid(candidate) || (uid is not null && uid != candidate))
-                    throw new InvalidDataException(Lang.T("导入文件的 UID 无效或属于不同账号。"));
-                uid = candidate;
+                if (candidate is not null && (candidate.Contains('*') || candidate.Contains('＊')))
+                {
+                    // 脱敏导出的 UID 不用于账号归属；导入后仍可预览和重新保存。
+                }
+                else
+                {
+                    if (!ValidUid(candidate) || (uid is not null && uid != candidate))
+                        throw new InvalidDataException(Lang.T("导入文件的 UID 无效或属于不同账号。"));
+                    uid = candidate;
+                }
             }
             if (root.TryGetProperty("capturedAt", out var timestamp) && timestamp.ValueKind == JsonValueKind.String &&
                 timestamp.TryGetDateTimeOffset(out var parsed) && parsed > capturedAt) capturedAt = parsed;

@@ -18,7 +18,7 @@ public partial class MainWindow
         try
         {
             var choices = new List<AccountChoice> { new(Lang.T("原有记录"), null) };
-            choices.AddRange(history!.Accounts().Select(id => new AccountChoice(id, id)));
+            choices.AddRange(history!.Accounts().Select(id => new AccountChoice(UidPrivacy.Display(id), id)));
             if (preview) choices.Add(new AccountChoice(Lang.T("当前预览"), null, true));
             AccountPicker.ItemsSource = choices;
             AccountPicker.SelectedItem = choices.First(choice => choice.Preview == preview && (preview || choice.Uid == uid));
@@ -54,7 +54,7 @@ public partial class MainWindow
         try
         {
             var (snapshot, _) = history.Import(dialog.FileNames);
-            previewName = snapshot.Uid is string uid ? Lang.T("导入预览 · UID {0}", uid) : Lang.T("导入预览");
+            previewName = snapshot.Uid is string uid ? Lang.T("导入预览 · UID {0}", UidPrivacy.Display(uid)) : Lang.T("导入预览");
             ApplyHistory(snapshot);
             RefreshAccounts(null, preview: true);
             CollectionFilter.SelectedIndex = 0;
@@ -69,7 +69,7 @@ public partial class MainWindow
         var snapshot = currentSnapshot;
         string? uid = PromptUid(Lang.T("将当前记录保存到该 UID 的本地文件夹。"), snapshot.Uid ?? "");
         if (uid is null) return;
-        if (history.Accounts().Contains(uid) && MessageBox.Show(this, Lang.T("覆盖 UID {0} 中这次记录包含的卡池？", uid),
+        if (history.Accounts().Contains(uid) && MessageBox.Show(this, Lang.T("覆盖 UID {0} 中这次记录包含的卡池？", UidPrivacy.Display(uid)),
             Lang.T("保存到本地记录"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         try
         {
@@ -91,7 +91,9 @@ public partial class MainWindow
 
     private string? PromptUid(string hint, string initial)
     {
-        var field = new TextBox { Text = initial, MaxLength = 32, Margin = new Thickness(0, 10, 0, 8), Padding = new Thickness(5) };
+        bool maskedInitial = !UidPrivacy.ShowFullUid && History.ValidUid(initial);
+        string shown = maskedInitial ? UidPrivacy.Mask(initial) : initial;
+        var field = new TextBox { Text = shown, MaxLength = 32, Margin = new Thickness(0, 10, 0, 8), Padding = new Thickness(5) };
         var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick };
         var confirm = new Button { Content = Lang.T("保存"), IsDefault = true, Padding = new Thickness(13, 5, 13, 5) };
         var cancel = new Button { Content = Lang.T("取消"), IsCancel = true, Padding = new Thickness(13, 5, 13, 5), Margin = new Thickness(8, 0, 0, 0) };
@@ -108,16 +110,19 @@ public partial class MainWindow
         dialog.Loaded += (_, _) => { field.Focus(); field.SelectAll(); };
         confirm.Click += (_, _) =>
         {
-            if (History.ValidUid(field.Text.Trim())) dialog.DialogResult = true;
+            string entered = field.Text.Trim();
+            if ((maskedInitial && entered == shown) || History.ValidUid(entered)) dialog.DialogResult = true;
             else error.Text = Lang.T("请输入纯数字 UID。");
         };
-        return dialog.ShowDialog() == true ? field.Text.Trim() : null;
+        if (dialog.ShowDialog() != true) return null;
+        string value = field.Text.Trim();
+        return maskedInitial && value == shown ? initial : value;
     }
 
     private void ExportRecords(object sender, RoutedEventArgs e)
     {
         if (currentSnapshot is null) return;
-        var dialog = new SaveFileDialog { Title = Lang.T("导出抽卡记录或完整页面"), FileName = $"{Lang.T("抽卡记录")}{(currentSnapshot.Uid is string uid ? "-" + uid : "")}",
+        var dialog = new SaveFileDialog { Title = Lang.T("导出抽卡记录或完整页面"), FileName = $"{Lang.T("抽卡记录")}{(currentSnapshot.Uid is string uid ? "-" + UidPrivacy.MaskForFile(uid) : "")}",
             Filter = Lang.T("Excel 工作簿|*.xlsx|CSV 表格|*.csv|纯文本|*.txt|JSON 记录|*.json|高清完整页面|*.png") };
         if (dialog.ShowDialog(this) != true) return;
         try
@@ -128,18 +133,21 @@ public partial class MainWindow
                 if (OverviewPage.Visibility == Visibility.Visible)
                 {
                     double offset = OverviewPage.VerticalOffset;
+                    string originalTitle = SourceTitle.Text;
+                    if (currentSnapshot.Uid is string titleUid)
+                        SourceTitle.Text = UidPrivacy.SanitizeForExport(originalTitle, titleUid);
                     try
                     {
                         OverviewPage.ScrollToTop();
                         OverviewPage.UpdateLayout();
                         RecordExport.OverviewPng(dialog.FileName, OverviewContent);
                     }
-                    finally { OverviewPage.ScrollToVerticalOffset(offset); }
+                    finally { SourceTitle.Text = originalTitle; OverviewPage.ScrollToVerticalOffset(offset); }
                 }
                 else if (RecordsPage.Visibility == Visibility.Visible)
-                    RecordExport.RecordsPng(dialog.FileName, visibleRows, (PoolFilter.SelectedItem as PoolScope)?.DisplayName ?? Lang.T("全部卡池"), currentSnapshot.Uid, NameFilter.Text, (StarFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? Lang.T("全部"));
+                    RecordExport.RecordsPng(dialog.FileName, visibleRows, (PoolFilter.SelectedItem as PoolScope)?.DisplayName ?? Lang.T("全部卡池"), UidPrivacy.Mask(currentSnapshot.Uid), NameFilter.Text, (StarFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? Lang.T("全部"));
                 else
-                    RecordExport.TextPagePng(dialog.FileName, Lang.T("抽卡采集"), CaptureStatus.Text, CaptureLog.Text);
+                    RecordExport.TextPagePng(dialog.FileName, Lang.T("抽卡采集"), UidPrivacy.SanitizeForExport(CaptureStatus.Text, currentSnapshot.Uid), UidPrivacy.SanitizeForExport(CaptureLog.Text, currentSnapshot.Uid));
             }
             else
             {

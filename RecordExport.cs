@@ -17,6 +17,7 @@ internal static class RecordExport
 
     public static void Data(string path, int format, HistorySnapshot snapshot, RecordRow[]? visibleRows)
     {
+        snapshot = snapshot with { Uid = snapshot.Uid is null ? null : UidPrivacy.Mask(snapshot.Uid) };
         if (format == 4) { CaptureSettings.Write(path, snapshot); return; }
         var rows = visibleRows ?? snapshot.Pools.SelectMany(pool => pool.Value.Select((draw, index) =>
             new RecordRow(pool.Key, index + 1, draw.Name, draw.Star))).ToArray();
@@ -109,6 +110,7 @@ internal static class RecordExport
 
     public static void RecordsPng(string path, RecordRow[] rows, string scope, string? uid, string search, string star)
     {
+        uid = uid is null ? null : UidPrivacy.Mask(uid);
         const int width = 860, top = 118, rowHeight = 28;
         SavePng(path, width, top + (double)rows.Length * rowHeight + 16, (drawing, band) =>
         {

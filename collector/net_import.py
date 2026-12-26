@@ -148,7 +148,8 @@ def main():
     }
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(snap, fh, ensure_ascii=False, indent=1)
-    print("NET_IMPORT_OK", out, "uid=" + (uid or ""), "counts=" + json.dumps(counts, ensure_ascii=False), "unknown_pool=" + str(unknown), "complete=" + str(complete))
+    shown_uid = ("*" * len(uid)) if len(uid) <= 5 else (uid[:3] + "*" * (len(uid) - 5) + uid[-2:]) if uid else ""
+    print("NET_IMPORT_OK", out, "uid=" + shown_uid, "counts=" + json.dumps(counts, ensure_ascii=False), "unknown_pool=" + str(unknown), "complete=" + str(complete))
     return 0
 
 

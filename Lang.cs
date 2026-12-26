@@ -104,6 +104,18 @@ public partial class MainWindow
         }
         var display = Picker("显示语言", Lang.Labels, Array.IndexOf(Lang.Codes, Lang.Code));
         var game = Picker("游戏语言", [Lang.T("自动识别"), .. Lang.Labels], Array.IndexOf(Lang.Codes, Lang.Game)+1);
+        var privacyBox = new CheckBox
+        {
+            Content = Lang.T("显示完整 UID"), IsChecked = UidPrivacy.ShowFullUid,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+        panel.Children.Add(privacyBox);
+        panel.Children.Add(new TextBlock
+        {
+            Text = Lang.T("默认关闭。关闭时 UID 仅显示前 3 位和后 2 位，中间用 * 代替；导出内容始终脱敏。"),
+            TextWrapping = TextWrapping.Wrap, FontSize = 12,
+            Foreground = new SolidColorBrush(Color.FromRgb(96,113,138)), Margin = new Thickness(0, 2, 0, 14)
+        });
         var hint = new TextBlock { Text = Lang.T("如未找到入口，请手动打开历史记录页后按 F3。"),
             TextWrapping = TextWrapping.Wrap, FontSize = 12,
             Foreground = new SolidColorBrush(Color.FromRgb(96,113,138)), Margin = new Thickness(0,-8,0,16) };
@@ -124,6 +136,7 @@ public partial class MainWindow
         var oldGame = Lang.Game;
         try
         {
+            UidPrivacy.Save(privacyBox.IsChecked == true);
             Lang.Save(Lang.Codes[display.SelectedIndex], game.SelectedIndex == 0 ? "auto" : Lang.Codes[game.SelectedIndex-1]);
             FontFamily = Lang.Font;
             if (oldGame != Lang.Game) { ReleaseOcrSession(); StartOcrWarmup(); }

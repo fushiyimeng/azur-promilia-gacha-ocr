@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         Lang.Initialize();
+        UidPrivacy.Initialize();
         InitializeComponent();
         FontFamily = Lang.Font;
         Navigate(OverviewPage, OverviewNav);
@@ -50,6 +51,7 @@ public partial class MainWindow : Window
         {
             if (File.Exists(pythonSetting)) selectedPython = File.ReadAllText(pythonSetting).Trim();
             history = new History(appDirectory, stateDirectory);
+            CleanupOldRuns();
             string active = Path.Combine(stateDirectory, "active-uid.txt");
             string? uid = File.Exists(active) ? File.ReadAllText(active).Trim() : null;
             bool hasAccount = history.Accounts().Contains(uid);
@@ -162,7 +164,7 @@ public partial class MainWindow : Window
                             SaveToAccount(snapshot, uid, snapshot.Pools.Keys);
                             networkSaved = true;
                             networkAutoComplete = true;
-                            string done = Lang.T("网络获取完成：{0} 个卡池、{1} 条记录，已保存到 UID {2}。", snapshot.Pools.Count, total, uid);
+                            string done = Lang.T("网络获取完成：{0} 个卡池、{1} 条记录，已保存到 UID {2}。", snapshot.Pools.Count, total, UidPrivacy.Display(uid));
                             CaptureStatus.Text = done;
                             NetworkStatus.Text = done;
                             return true;
@@ -347,7 +349,7 @@ public partial class MainWindow : Window
         SetPoolScopes(PoolFilter, scopes);
         SetPoolScopes(CollectionFilter, scopes);
         SourceStatus.Text = total > 0 ? Lang.T("已加载") : Lang.T("暂无记录");
-        SourceTitle.Text = previewName ?? (snapshot.Uid is string uid ? Lang.T("本地账号 UID {0}", uid) : total > 0 ? Lang.T("本地历史记录") : Lang.T("导入 JSON 或开始采集"));
+        SourceTitle.Text = previewName ?? (snapshot.Uid is string uid ? Lang.T("本地账号 UID {0}", UidPrivacy.Display(uid)) : total > 0 ? Lang.T("本地历史记录") : Lang.T("导入 JSON 或开始采集"));
         string date = snapshot.CapturedAt == default ? Lang.T("本地 JSON 数据") : $"{snapshot.CapturedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
         SourceDetails.Text = Lang.T("{0} · 已获取 {1} 个卡池", date, pools.Length);
     }
@@ -542,6 +544,7 @@ public partial class MainWindow : Window
             PythonLabel.Text = python.Executable;
             string runDirectory = Path.Combine(stateDirectory, "runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(runDirectory);
+            CleanupOldRuns(runDirectory);
             CaptureSettings.Write(Path.Combine(runDirectory, "request.json"), request);
             AppendLog(Lang.T("本次采集卡池") + "  " + string.Join(", ", selectedPools.Select(s => Lang.T(s))));
             AppendLog(Lang.T("本次采集目录  {0}", runDirectory));
@@ -585,7 +588,7 @@ public partial class MainWindow : Window
                 return;
             }
             SaveToAccount(snapshot, uid, result.Completed);
-            CaptureStatus.Text = Lang.T("已保存至 UID {0}，更新 {1} 个卡池、{2} 条记录。{3}", uid, result.Completed.Length, snapshot.Pools.Values.Sum(rows => rows.Length), skipped);
+            CaptureStatus.Text = Lang.T("已保存至 UID {0}，更新 {1} 个卡池、{2} 条记录。{3}", UidPrivacy.Display(uid), result.Completed.Length, snapshot.Pools.Values.Sum(rows => rows.Length), skipped);
         }
         catch (OperationCanceledException)
         {
@@ -630,8 +633,32 @@ public partial class MainWindow : Window
 
     private void AppendLog(string line)
     {
-        CaptureLog.AppendText(line + Environment.NewLine);
+        CaptureLog.AppendText(UidPrivacy.MaskText(line, currentSnapshot?.Uid) + Environment.NewLine);
         CaptureLog.ScrollToEnd();
+    }
+
+    private void CleanupOldRuns(string? keepDirectory = null)
+    {
+        try
+        {
+            string runs = Path.Combine(stateDirectory, "runs");
+            if (!Directory.Exists(runs)) return;
+            string? keepFull = keepDirectory is null ? null : Path.GetFullPath(keepDirectory);
+            DirectoryInfo[] directories = new DirectoryInfo(runs).GetDirectories()
+                .OrderByDescending(directory => directory.LastWriteTimeUtc).ToArray();
+            for (int i = 0; i < directories.Length; i++)
+            {
+                if (keepFull is not null)
+                {
+                    if (string.Equals(directories[i].FullName, keepFull, StringComparison.OrdinalIgnoreCase)) continue;
+                }
+                else if (i == 0) continue;
+                try { directories[i].Delete(recursive: true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception) { }
     }
 
     private void SetRunning(bool running)

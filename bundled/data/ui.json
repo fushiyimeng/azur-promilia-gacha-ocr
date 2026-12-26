@@ -1601,5 +1601,19 @@
     "ja": "ネットワーク取得が完了しました：{0} 個のガチャ、{1} 件の記録。「ネットワークから取得」を押してアカウントに保存してください。",
     "ko": "네트워크 가져오기 완료: {0}개 가챠, {1}개 기록. '네트워크에서 가져오기'를 눌러 계정에 저장하세요.",
     "en": "Network fetch complete: {0} pools, {1} records. Click Get from network to save to the account."
+  },
+  "显示完整 UID": {
+    "id": "L229",
+    "zh-TW": "顯示完整 UID",
+    "ja": "UID をすべて表示",
+    "ko": "UID 전체 표시",
+    "en": "Show full UID"
+  },
+  "默认关闭。关闭时 UID 仅显示前 3 位和后 2 位，中间用 * 代替；导出内容始终脱敏。": {
+    "id": "L230",
+    "zh-TW": "預設關閉。關閉時 UID 僅顯示前 3 位與後 2 位，中間以 * 代替；匯出內容始終去識別化。",
+    "ja": "既定ではオフ。オフのとき UID は先頭 3 桁と末尾 2 桁だけを表示し、間を * で隠します。エクスポート内容は常にマスクされます。",
+    "ko": "기본값은 꺼짐. 꺼져 있으면 UID는 앞 3자리와 끝 2자리만 표시되고 가운데는 *로 가려집니다. 내보내기 내용은 항상 마스킹됩니다.",
+    "en": "Off by default. When off, UIDs show only the first 3 and last 2 digits with * in between; exports are always masked."
   }
 }
